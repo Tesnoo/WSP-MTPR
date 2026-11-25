@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>[DEV] WSP-Main Tournament Power Ranking</title>
+  <link rel="icon" href="sumapa_newlogo.png">
+
+  <script>
+    (function() {
+      const saved = localStorage.getItem('wsp_theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', saved);
+    })();
+  </script>
+  
+  <style>
+    :root {
+      --bg-main: #05071D;
+      --bg-panel: #1f2833;
+      --bg-input: #0b0c10;
+      --bg-hover: #161b22;
+      --text-main: #c5c6c7;
+      --text-high: #ffffff;
+      --text-muted: #8892b0;
+      --accent-cyan: #66fcf1;
+      --accent-teal: #45a29e;
+      --border-color: #333;
+      --btn-text: #0b0c10;
+      --modal-bg: rgba(5, 7, 29, 0.9);
+      --icon-bg: rgba(0,0,0,0.3);
+      --dev-amber: #f59e0b;
+    }
+    :root[data-theme="light"] {
+      --bg-main: #f0f4f8;
+      --bg-panel: #ffffff;
+      --bg-input: #e2e8f0;
+      --bg-hover: #f8fafc;
+      --text-main: #334155;
+      --text-high: #0f172a;
+      --text-muted: #64748b;
+      --accent-cyan: #0284c7;
+      --accent-teal: #0ea5e9;
+      --border-color: #cbd5e1;
+      --btn-text: #ffffff;
+      --modal-bg: rgba(255, 255, 255, 0.9);
+      --icon-bg: rgba(0,0,0,0.05);
+      --dev-amber: #d97706;
+    }
+
+    body { background-color: var(--bg-main); color: var(--text-main); font-family: 'Helvetica Neue', Arial, sans-serif; margin: 0; padding: 0 20px 40px 20px; transition: background-color 0.3s, color 0.3s; }
+    .hidden { display: none !important; }
+
+    /* ▼ DEV環境識別バナー（本番ページとの誤認防止） */
+    .dev-banner {
+      background: linear-gradient(90deg, #b45309, #f59e0b, #b45309);
+      color: #05071D;
+      font-weight: bold;
+      font-size: 0.9rem;
+      text-align: center;
+      padding: 10px 16px;
+      margin: 0 -20px 28px -20px;
+      letter-spacing: 0.5px;
+      box-shadow: 0 3px 12px rgba(245, 158, 11, 0.35);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .dev-banner a {
+      background: #05071D;
+      color: #facc15;
+      padding: 3px 10px;
+      border-radius: 999px;
+      text-decoration: none;
+      font-size: 0.8rem;
+    }
+    .dev-banner a:hover { opacity: 0.85; }
+
+    .scrollable-x { overflow-x: auto; white-space: nowrap; -ms-overflow-style: none; scrollbar-width: none; }
+    .scrollable-x::-webkit-scrollbar { display: none; }
+
+    .official-rank-badge { background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); color: #05071D; padding: 3px 10px; border-radius: 12px; font-size: 0.85rem; font-weight: bold; box-shadow: 0 2px 5px rgba(253, 160, 133, 0.4); display: inline-flex; align-items: center; white-space: nowrap; }
+    .seed-rank-badge { background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); color: #05071D; padding: 2px 6px; border-radius: 8px; font-size: 0.75rem; font-weight: bold; margin-left: 8px; display: inline-block; }
+    
+    .container { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; }
+
+    .top-controls { display: flex; flex-direction: column; align-items: stretch; margin-bottom: 24px; gap: 12px; }
+    .top-controls-top { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+    .search-container { display: flex; gap: 8px; width: 100%; }
+    .search-wrapper { position: relative; flex: 1; }
+    .search-wrapper input { width: 100%; padding: 10px 12px; background: var(--bg-input); border: 1px solid var(--accent-teal); color: var(--text-high); border-radius: 8px; font-size: 0.95rem; box-sizing: border-box; }
+    .search-container button { padding: 10px 16px; background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); border: none; color: var(--btn-text); border-radius: 8px; font-weight: bold; cursor: pointer; flex-shrink: 0; }
+    
+    .suggest-list { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: var(--bg-panel); border: 1px solid var(--accent-teal); border-radius: 8px; list-style: none; padding: 0; margin: 0; max-height: 350px; overflow-y: auto; z-index: 100; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+    .suggest-item { padding: 12px 15px; border-bottom: 1px solid var(--border-color); cursor: pointer; color: var(--text-main); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.95rem; overflow: hidden; }
+    .suggest-item:hover { background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); color: var(--btn-text); }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-rank { font-weight: bold; flex-shrink: 0; font-size: 0.9rem; }
+    
+    .suggest-name-wrapper { flex: 1 1 80px; min-width: 80px; overflow: hidden; white-space: nowrap; position: relative; }
+    .suggest-name { display: inline-block; font-weight: bold; color: var(--text-high); }
+    .suggest-item:hover .suggest-name { color: var(--btn-text); }
+    .marquee-scroll { animation: marquee-anim linear infinite alternate; }
+    @keyframes marquee-anim {
+      0%, 15% { transform: translateX(0); }
+      85%, 100% { transform: translateX(var(--scroll-dist)); }
+    }
+    
+    .match-text { font-weight: 900; color: var(--accent-cyan); text-decoration: underline; }
+    .suggest-item:hover .match-text { color: var(--btn-text); text-decoration: none; }
+    .suggest-official { font-size: 0.7rem; background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); color: #05071D; padding: 2px 6px; border-radius: 8px; font-weight: bold; white-space: nowrap; flex-shrink: 0; }
+    .suggest-score { font-weight: bold; color: var(--text-muted); flex-shrink: 0; font-size: 0.85rem; margin-left: auto; }
+    .suggest-item:hover .suggest-score { color: var(--btn-text); }
+
+    .admin-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); border: none; color: var(--btn-text); padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 1rem; cursor: pointer; white-space: nowrap; }
+
+    .theme-switch { position: relative; display: inline-block; width: 46px; height: 24px; flex-shrink: 0; }
+    .theme-switch input { opacity: 0; width: 0; height: 0; }
+    .theme-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--bg-input); border: 2px solid var(--accent-teal); transition: .3s; border-radius: 30px; }
+    .theme-slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 2px; bottom: 2px; background-color: var(--accent-cyan); transition: .3s; border-radius: 50%; }
+    input:checked + .theme-slider:before { transform: translateX(22px); }
+    
+    .pagination { display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+    .page-btn { background-color: var(--bg-panel); border: 1px solid var(--accent-teal); color: var(--accent-cyan); padding: 8px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.95rem; }
+    .page-btn.active { background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); color: var(--btn-text); border: none; }
+    .page-btn:disabled { background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-muted); cursor: not-allowed; }
+    
+    .player-card { position: relative; border: 1px solid transparent; border-radius: 12px; padding: 24px; margin-bottom: 24px; background: linear-gradient(var(--bg-main), var(--bg-main)) padding-box, linear-gradient(to right, var(--accent-teal), var(--accent-cyan)) border-box; box-shadow: 0 4px 10px rgba(0,0,0,0.15); cursor: pointer; transition: background 0.3s; }
+    .player-card:hover { background: linear-gradient(var(--bg-hover), var(--bg-hover)) padding-box, linear-gradient(to right, var(--accent-teal), var(--accent-cyan)) border-box; }
+    
+    .caution-card { box-shadow: 0 0 0 3px #facc15, 0 4px 10px rgba(0,0,0,0.15); }
+    .caution-card:hover { box-shadow: 0 0 0 3px #facc15, 0 8px 20px rgba(0,0,0,0.3); }
+    .caution-badge { position: absolute; top: -12px; right: 15px; background: #facc15; color: #05071D; padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.5); z-index: 5; display: flex; align-items: center; gap: 4px; }
+    
+    .rank-text { color: var(--accent-cyan); font-size: 1.5rem; font-weight: bold; margin: 0 0 4px 0; }
+    .name-char-container { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
+    .name-text { color: var(--text-high); font-size: clamp(1.2rem, 5vw, 2rem); font-weight: bold; margin: 0; white-space: nowrap; }
+    
+    .char-icon-group { display: flex; gap: 4px; align-items: center; background: var(--icon-bg); padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border-color); flex-shrink: 0; }
+    .char-icon { width: 32px; height: 32px; object-fit: contain; }
+    
+    .score-box { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+    .score-label { font-size: 0.85rem; color: var(--text-muted); margin-bottom: -4px; letter-spacing: 0.5px; }
+    .score-text { color: var(--accent-cyan); font-size: 2rem; font-weight: bold; } 
+    
+    .links-row { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+    .startgg-link, .supermajor-link { position: relative; z-index: 2; display: inline-flex; align-items: center; }
+    .startgg-icon { height: 26px; width: auto; vertical-align: middle; border-radius: 4px; transition: transform 0.2s ease, opacity 0.2s ease; opacity: 0.9; }
+    .startgg-icon:hover { transform: scale(1.1); opacity: 1; }
+    .supermajor-icon { width: 26px; height: auto; vertical-align: middle; border-radius: 4px; transition: transform 0.2s ease, opacity 0.2s ease; opacity: 0.9; }
+    .supermajor-icon:hover { transform: scale(1.1); opacity: 1; }
+    
+    .disc-chip { background-color: var(--bg-panel); border: 1px solid var(--border-color); padding: 4px 8px; border-radius: 6px; font-size: 0.85rem; color: var(--text-main); position: relative; z-index: 2; cursor: pointer; transition: all 0.2s; }
+    .disc-chip:hover { background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); color: var(--btn-text); border-color: transparent; }
+    
+    .history-wrapper { display: none; margin-top: 24px; }
+    .player-card.expanded .history-wrapper { display: block; }
+    
+    .history-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
+    .history-card { border: 1px solid transparent; border-radius: 12px; padding: 16px; background: linear-gradient(var(--bg-main), var(--bg-main)) padding-box, linear-gradient(to right, var(--accent-teal), var(--accent-cyan)) border-box; display: flex; flex-direction: column; transition: background-color 0.4s ease; }
+    .history-card:hover { background: linear-gradient(var(--bg-hover), var(--bg-hover)) padding-box, linear-gradient(to right, var(--accent-teal), var(--accent-cyan)) border-box; }
+    .history-event { color: var(--text-high); font-size: 1.3rem; font-weight: bold; margin-bottom: 4px; }
+    .history-date { color: var(--text-main); font-size: 0.85rem; margin-bottom: 14px; }
+    .history-place { color: var(--accent-cyan); font-size: 2rem; font-weight: bold; text-align: center; margin-top: auto; }
+    .history-calc-note { font-size: 0.75rem; color: var(--dev-amber); text-align: center; margin-top: 6px; font-weight: bold; }
+    
+    table { width: 100%; border-collapse: collapse; border-top: 1px solid var(--border-color); }
+    th { text-align: left; color: var(--text-muted); font-size: 0.9rem; padding: 12px 8px 8px 8px; border-bottom: 1px solid var(--border-color); }
+    td { padding: 12px 8px; font-size: 0.95rem; border-bottom: 1px solid var(--border-color); }
+    
+    #loading { text-align: center; color: var(--accent-cyan); font-size: 1.1rem; margin-top: 50px; line-height: 1.6; }
+    
+    .back-btn { display: inline-flex; align-items: center; gap: 8px; background: var(--bg-panel); border: 1px solid var(--text-muted); color: var(--text-main); padding: 10px 20px; border-radius: 8px; font-weight: bold; font-size: 0.95rem; cursor: pointer; margin-bottom: 24px; }
+    .seed-input-group { background: var(--bg-panel); padding: 25px; border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 20px; display: flex; gap: 15px; }
+    .seed-input-group input { flex: 1; padding: 12px; background: var(--bg-input); border: 1px solid var(--accent-teal); color: var(--text-high); border-radius: 8px; }
+    .seed-input-group button { background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); color: var(--btn-text); border: none; border-radius: 8px; font-weight: bold; cursor: pointer; padding: 12px 24px; }
+    
+    .safemode-box { background: rgba(245, 158, 11, 0.12); border: 1px solid var(--dev-amber); color: var(--dev-amber); padding: 14px 18px; border-radius: 10px; font-size: 0.9rem; font-weight: bold; margin-bottom: 18px; text-align: center; }
+
+    .champ-badge { background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); color: var(--btn-text); padding: 2px 8px; border-radius: 12px; font-size: 0.8rem; font-weight: bold; margin-left: 6px; border: none; }
+    .player-link { color: var(--text-high); text-decoration: none; font-weight: bold; transition: color 0.2s; }
+    .player-link:hover { color: var(--accent-cyan); text-decoration: underline; }
+
+    /* トースト通知 */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--bg-panel);
+      color: var(--text-high);
+      border: 1px solid var(--accent-cyan);
+      padding: 12px 22px;
+      border-radius: 999px;
+      font-weight: bold;
+      font-size: 0.9rem;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      z-index: 9999;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 600px) {
+      .top-controls { flex-direction: column; align-items: stretch; margin-bottom: 16px; gap: 12px; } 
+      .search-container { max-width: 100%; } 
+      .pagination { gap: 5px; }
+      .page-btn { padding: 6px 8px; font-size: 0.8rem; }
+      .player-card { padding: 16px; margin-bottom: 16px; }
+      .score-text { font-size: 1.6rem; }
+      .rank-text { font-size: 1.3rem; margin-bottom: 2px; }
+      .history-grid { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 12px; padding-bottom: 10px; -webkit-overflow-scrolling: touch; }
+      .history-card { flex: 0 0 140px; padding: 12px; }
+      .history-event { font-size: 1.1rem; margin-bottom: 2px; }
+      .history-date { font-size: 0.75rem; margin-bottom: 10px; }
+      .history-place { font-size: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="dev-banner">
+    <span>🚧 DEV 検証環境（新DQロジック / _devシート参照）</span>
+    <a href="./index.html">本番ページへ戻る</a>
+  </div>
+
+  <div id="toast"></div>
+
+  <div id="view-ranking" class="container">
+    <div class="top-controls">
+      <div class="top-controls-top">
+        <div style="display: flex; align-items: center; gap: 8px; margin-right: 10px;">
+          <span style="font-size: 1.1rem;">🌙</span>
+          <label class="theme-switch" title="テーマ切り替え">
+            <input type="checkbox" id="themeToggleCheckbox" onchange="toggleTheme()">
+            <span class="theme-slider"></span>
+          </label>
+          <span style="font-size: 1.1rem;">☀️</span>
+        </div>
+        <button class="admin-btn" onclick="openSeedingPreview()">🧪 シード試算 (DEV)</button>
+      </div>
+      <div class="search-container">
+        <div class="search-wrapper">
+          <input type="text" id="searchInput" placeholder="プレイヤー名 または Discriminator で検索..." oninput="handleSearchInput()" onkeydown="if(event.key==='Enter') searchPlayer()" autocomplete="off">
+          <ul id="suggestList" class="suggest-list hidden"></ul>
+        </div>
+        <button onclick="searchPlayer()">🔍</button>
+      </div>
+    </div>
+    
+    <div class="pagination" id="pagination-top"></div>
+    <div id="loading">DEVランキングデータ（Main_Memo_dev）を読み込み中...</div>
+    <div id="ranking-list"></div>
+    <div class="pagination" id="pagination-bottom" style="margin-top: 24px;"></div>
+  </div>
+
+  <div id="view-seeding" class="container hidden">
+    <button class="back-btn" onclick="showRanking()">↩️ DEVランキングに戻る</button>
+    <h1 style="color:var(--accent-cyan); text-align:center;">[DEV] MTPR Seeding Preview</h1>
+    <div class="safemode-box">
+      🛡️ セーフモード：DEVページではstart.ggへのシード反映・Station割り振り機能は無効化されています（プレビュー専用）。
+    </div>
+    <div class="seed-input-group">
+      <input type="text" id="tSlug" placeholder="大会番号 (例: 251) または test を入力" onkeypress="if(event.key==='Enter') genSeedDev()">
+      <button onclick="genSeedDev()">DEVシード試算</button>
+    </div>
+    <div id="seed-loading" style="display:none; text-align:center; color:var(--accent-cyan);">DEVスコアでシードを計算中...</div>
+    
+    <div id="resultArea" style="display:none;">
+      <h2 id="eventName" style="color:var(--accent-cyan); text-align:center;"></h2>
+      <table>
+        <thead>
+          <tr>
+            <th width="10%" style="text-align:center;">Seed</th>
+            <th width="30%">Player</th>
+            <th width="45%">Result <span style="font-size:0.75rem; font-weight:normal;">(直近3大会 / 実質人数)</span></th>
+            <th width="15%" style="text-align:right;">Score</th>
+          </tr>
+        </thead>
+        <tbody id="seedListBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycby7LcmYBeJ4RwtlUrjLkTcU_NyDCZg1jm9R3HVXdNMJsSE2p6Bh08tn7uIlWygTqFeleQ/exec";
+    const STARTGG_ICON_URL = "https://i.imgur.com/fd8fScu.png"; 
+    const SUPERMAJOR_ICON_URL = "https://www.supermajor.gg/app-icon-cropped.png"; 
+    const CAUTION_IMG = `<img src="https://bizillust.nds-tyo.co.jp/wp-content/uploads/2020/12/other-warning-01-red.png" style="height:1.2em; vertical-align:-0.2em;">`;
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      updateThemeIcon(document.documentElement.getAttribute('data-theme'));
+    });
+
+    function toggleTheme() {
+      const cb = document.getElementById('themeToggleCheckbox');
+      const next = cb.checked ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('wsp_theme', next);
+    }
+
+    function updateThemeIcon(theme) {
+      const cb = document.getElementById('themeToggleCheckbox');
+      if (cb) cb.checked = (theme === 'light');
+    }
+
+    function getCharIconUrl(charName) {
+      if (!charName || charName === "Unknown" || charName === "Random Character" || charName === "NoData" || charName === "InvalidID") return null;
+      let formattedName = String(charName).trim();
+      if (formattedName === "Pyra and Mythra") formattedName = "Pyra & Mythra";
+      return `./fighters/${encodeURIComponent(formattedName)}.png`;
+    }
+
+    let allData = [];
+    let currentPage = 1;
+    const itemsPerPage = 50;
+    let latestWspNum = 0;
+
+    function openSeedingPreview() {
+      document.getElementById('view-ranking').classList.add('hidden');
+      document.getElementById('view-seeding').classList.remove('hidden');
+    }
+    function showRanking() {
+      document.getElementById('view-seeding').classList.add('hidden');
+      document.getElementById('view-ranking').classList.remove('hidden');
+    }
+    function getOrdinal(n) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+    function toggleCard(element, event) {
+      if (event.target.tagName.toLowerCase() === 'a' || event.target.closest('.disc-chip') || event.target.tagName.toLowerCase() === 'img') return;
+      element.classList.toggle('expanded');
+    }
+
+    function copyDisc(event, text, el) {
+      event.stopPropagation();
+      navigator.clipboard.writeText(text).then(() => {
+        const originalHtml = el.innerHTML;
+        el.innerHTML = "✅ Copied!";
+        el.style.background = "linear-gradient(to right, var(--accent-teal), var(--accent-cyan))";
+        el.style.color = "var(--btn-text)";
+        setTimeout(() => {
+          el.innerHTML = originalHtml;
+          el.style.background = "";
+          el.style.color = "";
+        }, 1500);
+      });
+    }
+
+    function getDisplayScore(rawScore) {
+      if (allData.length === 0) return "0.00";
+      const maxScore = allData[0].score;
+      if (rawScore <= 0 || maxScore <= 0) return "0.00";
+      const logScore = Math.log10(rawScore + 1);
+      const logMax = Math.log10(maxScore + 1);
+      return ((logScore / logMax) * 100).toFixed(2);
+    }
+
+    function handleSearchInput() {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const suggestList = document.getElementById('suggestList');
+      suggestList.innerHTML = '';
+      if (!query) { suggestList.classList.add('hidden'); return; }
+      
+      const matchedPlayers = allData.filter(p =>
+        p.name.toLowerCase().includes(query) || (p.disc && p.disc.toLowerCase().includes(query))
+      ).slice(0, 15);
+      if (matchedPlayers.length === 0) { suggestList.classList.add('hidden'); return; }
+      
+      const totalPlayers = allData.length;
+      matchedPlayers.forEach(p => {
+        const li = document.createElement('li');
+        li.className = 'suggest-item';
+        li.onmousedown = () => selectSuggest(p);
+        
+        const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+        const highlightedName = p.name.replace(regex, '<span class="match-text">$1</span>');
+        const badgeHtml = p.officialRank ? `<span class="suggest-official">📊 ${p.officialRank}</span>` : '';
+        const formattedScore = getDisplayScore(p.score);
+        
+        let isCaution = false;
+        if (p.history && p.history.length > 0) {
+          const lastWsp = parseInt(p.history[0].wsp, 10);
+          if (!isNaN(lastWsp) && (latestWspNum - lastWsp >= 25)) {
+            isCaution = p.history.slice(0, 3).some(h => h.placement && h.entrants && h.placement <= h.entrants / 2);
+          }
+        }
+        const cautionIcon = isCaution ? `<span style="font-size:0.7rem; background:#facc15; color:#05071D; padding:2px 4px; border-radius:6px; margin-left:4px; font-weight:bold; display:inline-flex; align-items:center;">${CAUTION_IMG}</span>` : "";
+        
+        li.innerHTML = `
+          <span class="suggest-rank">${getOrdinal(p.rank)}/${totalPlayers}</span>
+          <div class="suggest-name-wrapper">
+            <span class="suggest-name">${highlightedName} ${cautionIcon}</span>
+          </div>
+          ${badgeHtml}
+          <span class="suggest-score">Score ${formattedScore}</span>
+        `;
+        suggestList.appendChild(li);
+      });
+      suggestList.classList.remove('hidden');
+    }
+
+    document.getElementById('searchInput').addEventListener('blur', () => {
+      setTimeout(() => { document.getElementById('suggestList').classList.add('hidden'); }, 150);
+    });
+
+    function selectSuggest(player) {
+      document.getElementById('searchInput').value = player.name;
+      document.getElementById('suggestList').classList.add('hidden');
+      searchPlayer();
+    }
+
+    function searchPlayer() {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      document.getElementById('suggestList').classList.add('hidden');
+      if (!query) return;
+      const index = allData.findIndex(p => p.name.toLowerCase().includes(query) || (p.disc && p.disc.toLowerCase().includes(query)));
+      if (index !== -1) {
+        const targetPage = Math.floor(index / itemsPerPage) + 1;
+        if (currentPage !== targetPage) changePage(targetPage);
+        setTimeout(() => {
+          const cards = document.querySelectorAll('.player-card');
+          const indexOnPage = index % itemsPerPage;
+          if (cards[indexOnPage]) {
+            cards[indexOnPage].scrollIntoView({ behavior: 'smooth', block: 'center' });
+            cards[indexOnPage].style.boxShadow = '0 0 25px var(--accent-cyan)';
+            setTimeout(() => { cards[indexOnPage].style.boxShadow = ''; }, 2000);
+          }
+        }, 100);
+      } else {
+        showToast("該当するプレイヤーが見つかりませんでした。");
+      }
+    }
+
+    function renderPage(page) {
+      const container = document.getElementById('ranking-list');
+      container.innerHTML = '';
+      const startIndex = (page - 1) * itemsPerPage;
+      const pageData = allData.slice(startIndex, startIndex + itemsPerPage);
+      const maxScore = allData.length > 0 ? allData[0].score : 1;
+
+      if (pageData.length === 0) {
+        container.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-muted);">DEVシートにまだデータがありません。GAS側で再集計を実行してください。</div>`;
+        return;
+      }
+
+      pageData.forEach(player => {
+        let historyHtml = '';
+        player.history.forEach(h => {
+          if (h.wsp && h.placement) {
+            // DEV検証用：DQ勝ち補正で計算順位と実順位が異なる場合のみ小さく補足表示
+            const calcNote = (h.calcPlacement && h.calcPlacement !== h.placement)
+              ? `<div class="history-calc-note">計算順位: ${getOrdinal(h.calcPlacement)} (DQ補正)</div>`
+              : '';
+            historyHtml += `
+              <div class="history-card">
+                <div class="history-event">#${h.wsp}</div>
+                <div class="history-date">${h.dateStr}</div>
+                <div class="history-place">${getOrdinal(h.placement)}/${h.entrants}</div>
+                ${calcNote}
+              </div>
+            `;
+          }
+        });
+
+        let isCaution = false;
+        let cautionText = "";
+        if (player.history && player.history.length > 0) {
+          const lastEvent = player.history[0];
+          const lastWsp = parseInt(lastEvent.wsp, 10);
+          if (!isNaN(lastWsp) && (latestWspNum - lastWsp >= 25)) {
+            const hasGoodResult = player.history.slice(0, 3).some(h => h.placement && h.entrants && (h.placement <= h.entrants / 2));
+            if (hasGoodResult) {
+              isCaution = true;
+              cautionText = `${CAUTION_IMG} 最終出場: #${lastEvent.wsp} (${lastEvent.dateStr})`;
+            }
+          }
+        }
+
+        const cautionBadgeHtml = isCaution ? `<div class="caution-badge">${cautionText}</div>` : '';
+        const cautionClass = isCaution ? ' caution-card' : '';
+
+        const startGgHtml = `<a href="https://start.gg/user/${player.disc.split('-')[0]}" target="_blank" class="startgg-link" title="start.gg Profile">
+          <img src="${STARTGG_ICON_URL}" alt="start.gg" class="startgg-icon" onerror="this.outerHTML='start.gg'">
+        </a>`;
+
+        let supermajorHtml = '';
+        if (player.playerId && player.mainChar !== "InvalidID") {
+          supermajorHtml = `<a href="https://www.supermajor.gg/ultimate/player/${encodeURIComponent(player.name)}?id=S${player.playerId}" target="_blank" class="supermajor-link" title="Supermajor Profile">
+            <img src="${SUPERMAJOR_ICON_URL}" alt="Supermajor" class="supermajor-icon" onerror="this.outerHTML='Supermajor'">
+          </a>`;
+        } else {
+          supermajorHtml = `<span class="supermajor-link" title="Supermajorデータなし（無効なID）" style="opacity: 0.3; filter: grayscale(100%); cursor: not-allowed;">
+            <img src="${SUPERMAJOR_ICON_URL}" alt="Supermajor" class="supermajor-icon">
+          </span>`;
+        }
+
+        let charIconsHtml = '';
+        if (player.mainChar && player.mainChar !== "Unknown" && player.mainChar !== "InvalidID") {
+          charIconsHtml += `<img src="${getCharIconUrl(player.mainChar)}" class="char-icon" title="${player.mainChar}" alt="${player.mainChar}" onerror="this.style.display='none'">`;
+        }
+        if (player.subChar1) {
+          charIconsHtml += `<img src="${getCharIconUrl(player.subChar1)}" class="char-icon" title="${player.subChar1}" alt="${player.subChar1}" onerror="this.style.display='none'">`;
+        }
+        if (player.subChar2) {
+          charIconsHtml += `<img src="${getCharIconUrl(player.subChar2)}" class="char-icon" title="${player.subChar2}" alt="${player.subChar2}" onerror="this.style.display='none'">`;
+        }
+        const charGroupDiv = charIconsHtml ? `<div class="char-icon-group">${charIconsHtml}</div>` : '';
+        const officialRankHtml = player.officialRank ? `<div class="official-rank-badge" title="公式ランキング実績">📊 ${player.officialRank}</div>` : '';
+
+        let displayScore = 0;
+        if (player.score > 0 && maxScore > 0) {
+          displayScore = (Math.log10(player.score + 1) / Math.log10(maxScore + 1)) * 100;
+        }
+        const formattedScore = displayScore.toFixed(2);
+
+        const card = document.createElement('div');
+        card.className = 'player-card' + cautionClass;
+        card.setAttribute('onclick', 'toggleCard(this, event)');
+        card.innerHTML = `
+          ${cautionBadgeHtml}
+          <div class="rank-text">${getOrdinal(player.rank)}</div>
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px; width: 100%;">
+            <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1;">
+              <div class="name-char-container scrollable-x">
+                <h2 class="name-text">${player.name}</h2>
+                ${charGroupDiv}
+              </div>
+              <div class="scrollable-x">${officialRankHtml}</div>
+            </div>
+            <div class="score-box" style="margin: 0; flex-shrink: 0;">
+              <div class="score-label">Score</div>
+              <div class="score-text">${formattedScore}</div>
+            </div>
+          </div>
+          <div class="links-row">
+            ${startGgHtml}
+            ${supermajorHtml}
+            <div class="disc-chip" onclick="copyDisc(event, '${player.disc}', this)" title="クリックしてコピー">📄 ${player.disc}</div>
+          </div>
+          <div class="history-wrapper">
+            <div class="history-grid">${historyHtml}</div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+      renderPaginationControls();
+    }
+
+    function renderPaginationControls() {
+      const totalPages = Math.max(1, Math.ceil(allData.length / itemsPerPage));
+      let html = `<button class="page-btn" onclick="changePageWithScroll(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>&lt; Prev</button>`;
+      for (let i = 1; i <= totalPages; i++) {
+        if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
+          html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="changePageWithScroll(${i})">${i}</button>`;
+        } else if (i === currentPage - 3 || i === currentPage + 3) {
+          html += `<span style="color:var(--text-muted); padding:0 4px;">...</span>`;
+        }
+      }
+      html += `<button class="page-btn" onclick="changePageWithScroll(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>Next &gt;</button>`;
+      document.getElementById('pagination-top').innerHTML = html;
+      document.getElementById('pagination-bottom').innerHTML = html;
+    }
+
+    function changePage(newPage) {
+      if (newPage >= 1 && newPage <= Math.ceil(allData.length / itemsPerPage)) {
+        currentPage = newPage;
+        renderPage(currentPage);
+      }
+    }
+    function changePageWithScroll(newPage) {
+      changePage(newPage);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // DEV用ランキングデータの読み込み
+    fetch(GAS_URL + "?action=getRankingDev")
+      .then(res => res.json())
+      .then(data => {
+        if (data.error) throw new Error(data.error);
+        document.getElementById('loading').style.display = 'none';
+        allData = Array.isArray(data) ? data : [];
+        latestWspNum = allData.length > 0 ? Math.max(...allData.map(p => p.lastWspNum || 0)) : 0;
+        renderPage(1);
+      })
+      .catch(err => {
+        document.getElementById('loading').innerHTML =
+          `<b style="color:#ff4b4b;">⚠️ DEVデータの取得に失敗しました</b><br>詳細: ${err.message}<br><span style="font-size:0.85rem; color:var(--text-muted);">※GASのデプロイ更新と再集計の完了を確認してください。</span>`;
+      });
+
+    // DEV用シードプレビュー生成
+    function genSeedDev() {
+      const slugInput = document.getElementById("tSlug").value.trim().toLowerCase();
+      if (!slugInput) { showToast("大会番号を入力してください"); return; }
+
+      document.getElementById("seed-loading").style.display = "block";
+      document.getElementById("resultArea").style.display = "none";
+
+      const slug = (slugInput === "test") ? "weekly-smash-party-test" : slugInput;
+
+      fetch(GAS_URL + "?action=generateSeedDev&slug=" + encodeURIComponent(slug))
+        .then(res => res.json())
+        .then(res => {
+          document.getElementById("seed-loading").style.display = "none";
+          if (res.error) { showToast("エラー: " + res.error); return; }
+
+          document.getElementById("eventName").innerText = `[DEV試算] ${res.eventName} (${res.entrantsCount}人)`;
+          const tb = document.getElementById("seedListBody");
+          tb.innerHTML = "";
+          const maxScore = allData.length > 0 ? allData[0].score : 1;
+
+          res.list.forEach((p, i) => {
+            const badge = p.lastPlacement === 1 ? `<span class="champ-badge">👑 #${p.lastWspNum}優勝</span>` : "";
+            let playerNameHtml = p.rawTag;
+            let isCaution = false;
+            let historyText = "-";
+
+            if (p.disc && p.disc !== "なし") {
+              const prPlayer = allData.find(d => d.disc.toLowerCase() === p.disc.toLowerCase());
+              if (prPlayer && prPlayer.history && prPlayer.history.length > 0) {
+                const lastWsp = parseInt(prPlayer.history[0].wsp, 10);
+                if (!isNaN(lastWsp) && (latestWspNum - lastWsp >= 25)) {
+                  isCaution = prPlayer.history.slice(0, 3).some(h => h.placement && h.entrants && h.placement <= h.entrants / 2);
+                }
+                const results = prPlayer.history
+                  .filter(h => h.wsp && h.placement)
+                  .slice(0, 3)
+                  .map(h => `#${h.wsp}(${getOrdinal(h.placement)}/${h.entrants})`)
+                  .join(", ");
+                if (results) historyText = results;
+              }
+              const userSlug = p.disc.split('-')[0];
+              playerNameHtml = `<a href="https://www.start.gg/user/${userSlug}" target="_blank" class="player-link">${p.rawTag}</a>`;
+            }
+
+            const cautionBadge = isCaution ? `<span style="font-size:0.75rem; background:#facc15; color:#05071D; padding:2px 6px; border-radius:12px; margin-left:6px; font-weight:bold; display:inline-flex; align-items:center;">${CAUTION_IMG}<span style="margin-left:2px;">Caution</span></span>` : "";
+            const officialRankBadge = p.officialRank ? `<span class="seed-rank-badge" title="公式ランキング">📊 ${p.officialRank}</span>` : "";
+
+            let formattedScore = "-";
+            if (p.score !== -1) {
+              formattedScore = (p.score > 0 && maxScore > 0)
+                ? ((Math.log10(p.score + 1) / Math.log10(maxScore + 1)) * 100).toFixed(2)
+                : "0.00";
+            }
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td style="text-align:center;">${i + 1}</td>
+              <td style="display:flex; align-items:center; flex-wrap:wrap; gap:4px; padding:12px 8px;">${playerNameHtml} ${badge} ${officialRankBadge} ${cautionBadge}</td>
+              <td style="font-size: 0.85rem; color: var(--text-muted); padding-right: 15px;">${historyText}</td>
+              <td style="text-align:right; font-weight:bold;">${formattedScore}</td>
+            `;
+            tb.appendChild(tr);
+          });
+
+          document.getElementById("resultArea").style.display = "block";
+        })
+        .catch(err => {
+          document.getElementById("seed-loading").style.display = "none";
+          showToast("通信エラー: " + err.message);
+        });
+    }
+  </script>
+</body>
+</html>
