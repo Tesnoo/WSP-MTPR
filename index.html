@@ -17,8 +17,12 @@
 
   <script>
     (function() {
-      const saved = localStorage.getItem('wsp_theme') || 'dark';
-      document.documentElement.setAttribute('data-theme', saved);
+      try {
+        const saved = localStorage.getItem('wsp_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', saved);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
     })();
   </script>
   
@@ -155,24 +159,41 @@
 
     .name-char-container { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
     .name-text { color: var(--text-high); font-size: clamp(1.2rem, 5vw, 2rem); font-weight: bold; margin: 0; white-space: nowrap; }
-    /* ▼ 国旗アイコン（プレイヤー名のすぐ左に配置） */
+    /* ▼ 国旗アイコン（日本国旗と同じ 3:2 比率に統一） */
     .country-flag {
+      width: 33px;
       height: 22px;
-      width: auto;
       border-radius: 3px;
       box-shadow: 0 1px 4px rgba(0,0,0,0.45);
       border: 1px solid rgba(255,255,255,0.18);
       flex-shrink: 0;
       object-fit: cover;
+      object-position: center;
       display: inline-block;
     }
     .suggest-flag {
+      width: 21px;
       height: 14px;
-      width: auto;
       border-radius: 2px;
       vertical-align: -2px;
       margin-right: 5px;
       box-shadow: 0 1px 2px rgba(0,0,0,0.35);
+      object-fit: cover;
+      object-position: center;
+      display: inline-block;
+    }
+    /* 左上に紋章・星条がある横長国旗は右側を削って左の紋章を守る */
+    .flag-crop-left {
+      object-position: left center;
+    }
+    /* スイス等の正方形国旗は左右に背景色を補完して 3:2 に整える */
+    .flag-pad-ch {
+      object-fit: contain;
+      background-color: #d52b1e;
+    }
+    .flag-pad-va {
+      object-fit: contain;
+      background-color: #ffffff;
     }
     
     .char-icon-group { display: flex; gap: 4px; align-items: center; background: var(--icon-bg); padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border-color); flex-shrink: 0; }
@@ -286,7 +307,7 @@
       .score-text { font-size: 1.6rem; }
       .rank-text { font-size: 1.3rem; }
       .rank-delta { font-size: 0.72rem; padding: 2px 7px; }
-      .country-flag { height: 18px; }
+      .country-flag { width: 27px; height: 18px; }
       
       .suggest-item { flex-wrap: wrap; gap: 6px; }
       .suggest-official { font-size: 0.65rem; }
@@ -411,6 +432,17 @@
     const SEED_STORAGE_PREFIX = "wsp_seed_order_v2_";
     const CAUTION_IMG = `<img src="https://bizillust.nds-tyo.co.jp/wp-content/uploads/2020/12/other-warning-01-red.png" style="height:1.2em; vertical-align:-0.2em;">`;
 
+    // サンドボックス環境でも安全に localStorage を扱うヘルパー
+    function safeGetStorage(key) {
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
+    function safeSetStorage(key, value) {
+      try { localStorage.setItem(key, value); } catch (e) {}
+    }
+    function safeRemoveStorage(key) {
+      try { localStorage.removeItem(key); } catch (e) {}
+    }
+
     // トースト通知・カスタム確認ダイアログ
     let toastTimer = null;
     function showToast(msg) {
@@ -445,7 +477,7 @@
       const cb = document.getElementById('themeToggleCheckbox');
       const next = cb.checked ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
-      localStorage.setItem('wsp_theme', next);
+      safeSetStorage('wsp_theme', next);
     }
 
     function updateThemeIcon(theme) {
@@ -468,22 +500,32 @@
         return '';
       }
       const diff = Number(rankChange);
+      const cls = extraClass ? ` ${extraClass}` : '';
       if (diff > 0) {
-        return `<span class="rank-delta rank-delta-up ${extraClass}" title="前回大会比 +${diff}ランク上昇">▲ +${diff}</span>`;
+        return `<span class="rank-delta rank-delta-up${cls}" title="前回比 +${diff}位上昇">▲ +${diff}</span>`;
       }
       if (diff < 0) {
-        return `<span class="rank-delta rank-delta-down ${extraClass}" title="前回大会比 ${diff}ランク下降">▼ ${diff}</span>`;
+        return `<span class="rank-delta rank-delta-down${cls}" title="前回比 ${Math.abs(diff)}位下降">▼ -${Math.abs(diff)}</span>`;
       }
-      return `<span class="rank-delta rank-delta-same ${extraClass}" title="前回大会から順位変動なし">±0</span>`;
+      return `<span class="rank-delta rank-delta-same${cls}" title="前回比 変動なし">±0</span>`;
     }
 
-    // ▼ 国旗アイコンのHTML生成（未設定なら空文字＝非表示）
+    // ▼ 国旗アイコンのHTML生成（日本国旗と同じ 3:2 比率・未設定なら非表示）
+    const LEFT_CANTON_FLAGS = new Set(['us', 'au', 'nz', 'tw', 'my', 'cl', 'gr', 'uy', 'pr', 'lr', 'tg']);
     function buildCountryFlagHtml(countryCode, className = 'country-flag') {
       if (!countryCode || !/^[a-z]{2}$/i.test(String(countryCode).trim())) {
         return '';
       }
       const code = String(countryCode).trim().toLowerCase();
-      return `<img src="https://flagcdn.com/w40/${code}.png" srcset="https://flagcdn.com/w80/${code}.png 2x" alt="${code.toUpperCase()}" title="${code.toUpperCase()}" class="${className}" loading="lazy" onerror="this.style.display='none'">`;
+      let ratioClass = '';
+      if (code === 'ch') {
+        ratioClass = ' flag-pad-ch';
+      } else if (code === 'va') {
+        ratioClass = ' flag-pad-va';
+      } else if (LEFT_CANTON_FLAGS.has(code)) {
+        ratioClass = ' flag-crop-left';
+      }
+      return `<img src="https://flagcdn.com/w80/${code}.png" srcset="https://flagcdn.com/w160/${code}.png 2x" alt="${code.toUpperCase()}" title="${code.toUpperCase()}" class="${className}${ratioClass}" loading="lazy" onerror="this.style.display='none'">`;
     }
 
     let allData = [];
@@ -492,7 +534,7 @@
     let latestWspNum = 0;
 
     function openModal() {
-      const expiry = localStorage.getItem('wsp_auth_expiry');
+      const expiry = safeGetStorage('wsp_auth_expiry');
       if (expiry && Date.now() < parseInt(expiry)) {
         document.getElementById('view-ranking').classList.add('hidden');
         document.getElementById('view-seeding').classList.remove('hidden');
@@ -505,7 +547,7 @@
     function closeModal() { document.getElementById('password-modal').classList.remove('show'); }
     function checkPassword() {
       if (document.getElementById('authPassword').value === SECRET_KEY) {
-        localStorage.setItem('wsp_auth_expiry', Date.now() + 10 * 60 * 1000); 
+        safeSetStorage('wsp_auth_expiry', String(Date.now() + 10 * 60 * 1000)); 
         closeModal(); document.getElementById('view-ranking').classList.add('hidden'); document.getElementById('view-seeding').classList.remove('hidden');
       } else {
         showToast("パスワードが違います");
@@ -515,9 +557,10 @@
     function getOrdinal(n) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
     function toggleCard(element, event) { if (event.target.tagName.toLowerCase() === 'a' || event.target.closest('.disc-chip') || event.target.tagName.toLowerCase() === 'img') return; element.classList.toggle('expanded'); }
 
-    function copyDisc(event, text, el) {
+    function copyDisc(event, el) {
       event.stopPropagation();
-      navigator.clipboard.writeText(text).then(() => {
+      const text = el.dataset.disc || "";
+      const finishCopy = () => {
         const originalHtml = el.innerHTML;
         el.innerHTML = "✅ Copied!";
         el.style.background = "linear-gradient(to right, var(--accent-teal), var(--accent-cyan))";
@@ -527,7 +570,21 @@
           el.style.background = "";
           el.style.color = "";
         }, 1500);
-      });
+      };
+
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        finishCopy();
+      } catch (e) {
+        showToast("コピーに失敗しました");
+      }
+      document.body.removeChild(ta);
     }
 
     function getDisplayScore(rawScore) {
@@ -774,7 +831,7 @@
           <div class="links-row">
             ${startGgHtml}
             ${supermajorHtml}
-            <div class="disc-chip" onclick="copyDisc(event, '${player.disc}', this)" title="クリックしてコピー">📄 ${player.disc}</div>
+            <div class="disc-chip" data-disc="${String(player.disc).replace(/"/g, '&quot;')}" onclick="copyDisc(event, this)" title="クリックしてコピー">📄 ${player.disc}</div>
           </div>
           <div class="history-wrapper">
             <div class="history-grid">${historyHtml}</div>
@@ -866,7 +923,7 @@
     function saveSeedOrder() {
       if (!gId || !gList) return;
       const order = gList.map(p => String(p.entrantId));
-      localStorage.setItem(SEED_STORAGE_PREFIX + gId, JSON.stringify(order));
+      safeSetStorage(SEED_STORAGE_PREFIX + gId, JSON.stringify(order));
 
       fetch(GAS_URL, {
         method: "POST",
@@ -879,8 +936,8 @@
       if (!gId || !gList) return;
       const ok = await showConfirm("手動で並び替えた順序をリセットし、純粋なスコア順に戻しますか？");
       if (!ok) return;
-      localStorage.removeItem(SEED_STORAGE_PREFIX + gId);
-      localStorage.removeItem("wsp_seed_order_" + gId);
+      safeRemoveStorage(SEED_STORAGE_PREFIX + gId);
+      safeRemoveStorage("wsp_seed_order_" + gId);
       gList.sort(compareSeedPlayers);
       saveSeedOrder();
       renderSeedList();
@@ -890,13 +947,13 @@
     function applySavedSeedOrder(serverSavedOrder) {
       if (!gId || !gList) return;
 
-      localStorage.removeItem("wsp_seed_order_" + gId);
+      safeRemoveStorage("wsp_seed_order_" + gId);
 
       let order = null;
       if (Array.isArray(serverSavedOrder) && serverSavedOrder.length > 0) {
         order = serverSavedOrder.map(id => String(id));
       } else {
-        const localSaved = localStorage.getItem(SEED_STORAGE_PREFIX + gId);
+        const localSaved = safeGetStorage(SEED_STORAGE_PREFIX + gId);
         if (localSaved) {
           try {
             order = JSON.parse(localSaved).map(id => String(id));
