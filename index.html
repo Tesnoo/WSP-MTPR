@@ -155,6 +155,25 @@
 
     .name-char-container { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
     .name-text { color: var(--text-high); font-size: clamp(1.2rem, 5vw, 2rem); font-weight: bold; margin: 0; white-space: nowrap; }
+    /* ▼ 国旗アイコン（プレイヤー名のすぐ左に配置） */
+    .country-flag {
+      height: 22px;
+      width: auto;
+      border-radius: 3px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+      border: 1px solid rgba(255,255,255,0.18);
+      flex-shrink: 0;
+      object-fit: cover;
+      display: inline-block;
+    }
+    .suggest-flag {
+      height: 14px;
+      width: auto;
+      border-radius: 2px;
+      vertical-align: -2px;
+      margin-right: 5px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.35);
+    }
     
     .char-icon-group { display: flex; gap: 4px; align-items: center; background: var(--icon-bg); padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border-color); flex-shrink: 0; }
     .char-icon { width: 32px; height: 32px; object-fit: contain; }
@@ -267,6 +286,7 @@
       .score-text { font-size: 1.6rem; }
       .rank-text { font-size: 1.3rem; }
       .rank-delta { font-size: 0.72rem; padding: 2px 7px; }
+      .country-flag { height: 18px; }
       
       .suggest-item { flex-wrap: wrap; gap: 6px; }
       .suggest-official { font-size: 0.65rem; }
@@ -457,6 +477,15 @@
       return `<span class="rank-delta rank-delta-same ${extraClass}" title="前回大会から順位変動なし">±0</span>`;
     }
 
+    // ▼ 国旗アイコンのHTML生成（未設定なら空文字＝非表示）
+    function buildCountryFlagHtml(countryCode, className = 'country-flag') {
+      if (!countryCode || !/^[a-z]{2}$/i.test(String(countryCode).trim())) {
+        return '';
+      }
+      const code = String(countryCode).trim().toLowerCase();
+      return `<img src="https://flagcdn.com/w40/${code}.png" srcset="https://flagcdn.com/w80/${code}.png 2x" alt="${code.toUpperCase()}" title="${code.toUpperCase()}" class="${className}" loading="lazy" onerror="this.style.display='none'">`;
+    }
+
     let allData = [];
     let currentPage = 1;
     const itemsPerPage = 50;
@@ -542,6 +571,7 @@
         let badgeHtml = p.officialRank ? `<span class="suggest-official">📊 ${p.officialRank}</span>` : '';
         const formattedScore = getDisplayScore(p.score);
         const deltaHtml = buildRankChangeBadge(p.rankChange, 'suggest-delta');
+        const suggestFlagHtml = buildCountryFlagHtml(p.country, 'suggest-flag');
         
         let isCaution = false;
         if (p.history && p.history.length > 0) {
@@ -556,7 +586,7 @@
           <span class="suggest-rank">${getOrdinal(p.rank)}/${totalPlayers}</span>
           ${deltaHtml}
           <div class="suggest-name-wrapper">
-            <span class="suggest-name">${highlightedName} ${cautionIcon}</span>
+            <span class="suggest-name">${suggestFlagHtml}${highlightedName} ${cautionIcon}</span>
           </div>
           ${badgeHtml}
           <span class="suggest-score">Score ${formattedScore}</span>
@@ -704,6 +734,7 @@
         }
 
         const rankDeltaHtml = buildRankChangeBadge(player.rankChange);
+        const countryFlagHtml = buildCountryFlagHtml(player.country, 'country-flag');
 
         let displayScore = 0;
         if (player.score > 0 && maxScore > 0) {
@@ -727,6 +758,7 @@
           <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px; width: 100%;">
             <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1;">
               <div class="name-char-container scrollable-x">
+                ${countryFlagHtml}
                 <h2 class="name-text">${player.name}</h2>
                 ${charGroupDiv}
               </div>
@@ -1045,7 +1077,10 @@
         if (res.error) {
           showToast("エラー: " + res.error);
         } else {
-          showToast(`✅ ${res.assignedCount || 0} 試合にStationを割り振りました！`);
+          const detailText = (Array.isArray(res.details) && res.details.length > 0)
+            ? `（${res.details.join(" / ")}）`
+            : "";
+          showToast(`✅ ${res.assignedCount || 0} 試合にStationを割り振りました！${detailText}`);
         }
       })
       .catch(err => {
