@@ -4,28 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WSP-Main Tournament Power Ranking</title>
-  
-  <meta property="og:title" content="WSP-Main Tournament Power Ranking">
-  <meta property="og:description" content="スマパメイントーナメントのランキング＆シード作成システム">
-  <meta property="og:url" content="https://tesnoo.github.io/WSP-MTPR/">
-  <meta property="og:image" content="https://tesnoo.github.io/WSP-MTPR/sumapa_newlogo.png">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="WSP-MTPR">
-  <meta name="theme-color" content="#45a29e">
-  <meta name="twitter:card" content="summary">
   <link rel="icon" href="sumapa_newlogo.png">
 
+  <!-- テーマの初期適用（フラッシュ防止＆iframe環境でのlocalStorage例外保護） -->
   <script>
     (function() {
+      let saved = 'dark';
       try {
-        const saved = localStorage.getItem('wsp_theme') || 'dark';
-        document.documentElement.setAttribute('data-theme', saved);
-      } catch (e) {
-        document.documentElement.setAttribute('data-theme', 'dark');
-      }
+        saved = localStorage.getItem('wsp_theme') || 'dark';
+      } catch (e) {}
+      document.documentElement.setAttribute('data-theme', saved);
     })();
   </script>
-  
+
   <style>
     :root {
       --bg-main: #05071D;
@@ -39,18 +30,8 @@
       --accent-teal: #45a29e;
       --border-color: #333;
       --btn-text: #0b0c10;
-      --modal-bg: rgba(5, 7, 29, 0.9);
-      --icon-bg: rgba(0,0,0,0.3);
-      /* ▼ 順位変動バッジ用カラー */
-      --rank-up-bg: rgba(34, 197, 94, 0.16);
-      --rank-up-text: #4ade80;
-      --rank-up-border: rgba(74, 222, 128, 0.45);
-      --rank-down-bg: rgba(239, 68, 68, 0.16);
-      --rank-down-text: #f87171;
-      --rank-down-border: rgba(248, 113, 113, 0.45);
-      --rank-same-bg: rgba(148, 163, 184, 0.14);
-      --rank-same-text: #94a3b8;
-      --rank-same-border: rgba(148, 163, 184, 0.35);
+      --modal-bg: rgba(5, 7, 29, 0.85);
+      --icon-bg: rgba(0, 0, 0, 0.3);
     }
     :root[data-theme="light"] {
       --bg-main: #f0f4f8;
@@ -64,181 +45,819 @@
       --accent-teal: #0ea5e9;
       --border-color: #cbd5e1;
       --btn-text: #ffffff;
-      --modal-bg: rgba(255, 255, 255, 0.9);
-      --icon-bg: rgba(0,0,0,0.05);
-      --rank-up-bg: rgba(22, 163, 74, 0.12);
-      --rank-up-text: #15803d;
-      --rank-up-border: rgba(22, 163, 74, 0.35);
-      --rank-down-bg: rgba(220, 38, 38, 0.10);
-      --rank-down-text: #dc2626;
-      --rank-down-border: rgba(220, 38, 38, 0.32);
-      --rank-same-bg: rgba(100, 116, 139, 0.12);
-      --rank-same-text: #475569;
-      --rank-same-border: rgba(100, 116, 139, 0.3);
+      --modal-bg: rgba(15, 23, 42, 0.55);
+      --icon-bg: rgba(0, 0, 0, 0.05);
     }
 
-    body { background-color: var(--bg-main); color: var(--text-main); font-family: 'Helvetica Neue', Arial, sans-serif; margin: 0; padding: 40px 20px; transition: background-color 0.3s, color 0.3s; }
+    * { box-sizing: border-box; }
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      margin: 0;
+      padding: 28px 20px 60px 20px;
+      transition: background-color 0.3s, color 0.3s;
+    }
     .hidden { display: none !important; }
-    
-    .scrollable-x { overflow-x: auto; white-space: nowrap; -ms-overflow-style: none; scrollbar-width: none; }
+
+    .scrollable-x {
+      overflow-x: auto;
+      white-space: nowrap;
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
     .scrollable-x::-webkit-scrollbar { display: none; }
 
-    .official-rank-badge { background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); color: #05071D; padding: 3px 10px; border-radius: 12px; font-size: 0.85rem; font-weight: bold; box-shadow: 0 2px 5px rgba(253, 160, 133, 0.4); display: inline-flex; align-items: center; white-space: nowrap; }
-    .seed-rank-badge { background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); color: #05071D; padding: 2px 6px; border-radius: 8px; font-size: 0.75rem; font-weight: bold; margin-left: 8px; display: inline-block; }
-    
-    .container { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; }
-
-    .top-controls { display: flex; flex-direction: column; align-items: stretch; margin-bottom: 24px; gap: 12px; }
-    .top-controls-top { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
-    .search-container { display: flex; gap: 8px; width: 100%; }
-    .search-wrapper { position: relative; flex: 1; }
-    .search-wrapper input { width: 100%; padding: 10px 12px; background: var(--bg-input); border: 1px solid var(--accent-teal); color: var(--text-high); border-radius: 8px; font-size: 0.95rem; box-sizing: border-box; }
-    .search-container button { padding: 10px 16px; background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); border: none; color: var(--btn-text); border-radius: 8px; font-weight: bold; cursor: pointer; flex-shrink: 0; }
-    
-    .suggest-list { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: var(--bg-panel); border: 1px solid var(--accent-teal); border-radius: 8px; list-style: none; padding: 0; margin: 0; max-height: 350px; overflow-y: auto; z-index: 100; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
-    .suggest-item { padding: 12px 15px; border-bottom: 1px solid var(--border-color); cursor: pointer; color: var(--text-main); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.95rem; overflow: hidden; }
-    .suggest-item:hover { background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); color: var(--btn-text); }
-    .suggest-item:last-child { border-bottom: none; }
-    .suggest-rank { font-weight: bold; flex-shrink: 0; font-size: 0.9rem; }
-    
-    .suggest-name-wrapper { flex: 1 1 80px; min-width: 80px; overflow: hidden; white-space: nowrap; position: relative; }
-    .suggest-name { display: inline-block; font-weight: bold; color: var(--text-high); }
-    .suggest-item:hover .suggest-name { color: var(--btn-text); }
-    .marquee-scroll { animation: marquee-anim linear infinite alternate; }
-    @keyframes marquee-anim {
-      0%, 15% { transform: translateX(0); }
-      85%, 100% { transform: translateX(var(--scroll-dist)); }
-    }
-    
-    .match-text { font-weight: 900; color: var(--accent-cyan); text-decoration: underline; }
-    .suggest-item:hover .match-text { color: var(--btn-text); text-decoration: none; }
-    .suggest-official { font-size: 0.7rem; background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); color: #05071D; padding: 2px 6px; border-radius: 8px; font-weight: bold; white-space: nowrap; flex-shrink: 0; }
-    .suggest-item:hover .suggest-official { box-shadow: 0 0 5px rgba(0,0,0,0.3); }
-    .suggest-score { font-weight: bold; color: var(--text-muted); flex-shrink: 0; font-size: 0.85rem; margin-left: auto; }
-    .suggest-item:hover .suggest-score { color: var(--btn-text); }
-
-    .admin-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); border: none; color: var(--btn-text); padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 1rem; cursor: pointer; white-space: nowrap; }
-
-    .theme-switch { position: relative; display: inline-block; width: 46px; height: 24px; flex-shrink: 0; }
-    .theme-switch input { opacity: 0; width: 0; height: 0; }
-    .theme-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--bg-input); border: 2px solid var(--accent-teal); transition: .3s; border-radius: 30px; }
-    .theme-slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 2px; bottom: 2px; background-color: var(--accent-cyan); transition: .3s; border-radius: 50%; }
-    input:checked + .theme-slider:before { transform: translateX(22px); }
-    
-    .pagination { display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
-    .page-btn { background-color: var(--bg-panel); border: 1px solid var(--accent-teal); color: var(--accent-cyan); padding: 8px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.95rem; }
-    .page-btn.active { background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); color: var(--btn-text); border: none; }
-    .page-btn:disabled { background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-muted); cursor: not-allowed; }
-    
-    .player-card { position: relative; border: 1px solid transparent; border-radius: 12px; padding: 24px; margin-bottom: 24px; background: linear-gradient(var(--bg-main), var(--bg-main)) padding-box, linear-gradient(to right, var(--accent-teal), var(--accent-cyan)) border-box; box-shadow: 0 4px 10px rgba(0,0,0,0.15); cursor: pointer; transition: background 0.3s; }
-    .player-card:hover { background: linear-gradient(var(--bg-hover), var(--bg-hover)) padding-box, linear-gradient(to right, var(--accent-teal), var(--accent-cyan)) border-box; }
-    
-    .caution-card { box-shadow: 0 0 0 3px #facc15, 0 4px 10px rgba(0,0,0,0.15); }
-    .caution-card:hover { box-shadow: 0 0 0 3px #facc15, 0 8px 20px rgba(0,0,0,0.3); }
-    .caution-badge { position: absolute; top: -12px; right: 15px; background: #facc15; color: #05071D; padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.5); z-index: 5; display: flex; align-items: center; gap: 4px; }
-    
-    /* ▼ 順位＋順位変動バッジの横並び行 */
-    .rank-row { display: flex; align-items: center; gap: 10px; margin: 0 0 6px 0; }
-    .rank-text { color: var(--accent-cyan); font-size: 1.5rem; font-weight: bold; margin: 0; line-height: 1.1; }
-    .rank-delta {
+    .official-rank-badge {
+      background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+      color: #05071D;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      font-weight: bold;
+      box-shadow: 0 2px 5px rgba(253, 160, 133, 0.4);
       display: inline-flex;
       align-items: center;
+      white-space: nowrap;
+    }
+    .seed-rank-badge {
+      background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+      color: #05071D;
+      padding: 2px 6px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: bold;
+      margin-left: 4px;
+      display: inline-block;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* トップコントロール */
+    .top-controls {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      margin-bottom: 24px;
+      gap: 12px;
+    }
+    .top-controls-top {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 10px;
+    }
+    .search-container {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
+    .search-wrapper {
+      position: relative;
+      flex: 1;
+    }
+    .search-wrapper input {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--accent-teal);
+      color: var(--text-high);
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    .search-container button {
+      padding: 10px 16px;
+      background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan));
+      border: none;
+      color: var(--btn-text);
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* 検索サジェスト */
+    .suggest-list {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: var(--bg-panel);
+      border: 1px solid var(--accent-teal);
+      border-radius: 8px;
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      max-height: 360px;
+      overflow-y: auto;
+      z-index: 100;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.35);
+    }
+    .suggest-item {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-color);
+      cursor: pointer;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.95rem;
+    }
+    .suggest-item:hover {
+      background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan));
+      color: var(--btn-text);
+    }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-rank { font-weight: bold; flex-shrink: 0; font-size: 0.9rem; }
+    .suggest-name-wrapper {
+      flex: 1 1 80px;
+      min-width: 80px;
+      overflow: hidden;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .suggest-name {
+      display: inline-block;
+      font-weight: bold;
+      color: var(--text-high);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .suggest-item:hover .suggest-name { color: var(--btn-text); }
+    .match-text {
+      font-weight: 900;
+      color: var(--accent-cyan);
+      text-decoration: underline;
+    }
+    .suggest-item:hover .match-text {
+      color: var(--btn-text);
+      text-decoration: none;
+    }
+    .suggest-official {
+      font-size: 0.7rem;
+      background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+      color: #05071D;
+      padding: 2px 6px;
+      border-radius: 8px;
+      font-weight: bold;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .suggest-score {
+      font-weight: bold;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      font-size: 0.85rem;
+      margin-left: auto;
+    }
+    .suggest-item:hover .suggest-score { color: var(--btn-text); }
+
+    .admin-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan));
+      border: none;
+      color: var(--btn-text);
+      padding: 10px 20px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: bold;
+      font-size: 1rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* テーマ切り替えスイッチ */
+    .theme-switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .theme-switch input { opacity: 0; width: 0; height: 0; }
+    .theme-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: var(--bg-input);
+      border: 2px solid var(--accent-teal);
+      transition: .3s;
+      border-radius: 30px;
+    }
+    .theme-slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 2px;
+      bottom: 2px;
+      background-color: var(--accent-cyan);
+      transition: .3s;
+      border-radius: 50%;
+    }
+    input:checked + .theme-slider:before { transform: translateX(22px); }
+
+    /* ページネーション */
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .page-btn {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--accent-teal);
+      color: var(--accent-cyan);
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 0.95rem;
+    }
+    .page-btn.active {
+      background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan));
+      color: var(--btn-text);
+      border: none;
+    }
+    .page-btn:disabled {
+      background-color: var(--bg-input);
+      border-color: var(--border-color);
+      color: var(--text-muted);
+      cursor: not-allowed;
+    }
+
+    /* プレイヤーカード */
+    .player-card {
+      position: relative;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+      background:
+        linear-gradient(var(--bg-main), var(--bg-main)) padding-box,
+        linear-gradient(to right, var(--accent-teal), var(--accent-cyan)) border-box;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+      cursor: pointer;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+    .player-card:hover {
+      background:
+        linear-gradient(var(--bg-hover), var(--bg-hover)) padding-box,
+        linear-gradient(to right, var(--accent-teal), var(--accent-cyan)) border-box;
+    }
+
+    .caution-card { box-shadow: 0 0 0 3px #facc15, 0 4px 10px rgba(0, 0, 0, 0.15); }
+    .caution-card:hover { box-shadow: 0 0 0 3px #facc15, 0 8px 20px rgba(0, 0, 0, 0.3); }
+    .caution-badge {
+      position: absolute;
+      top: -12px;
+      right: 15px;
+      background: #facc15;
+      color: #05071D;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: bold;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* 順位＆順位変動バッジ */
+    .rank-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 6px 0;
+      flex-wrap: wrap;
+    }
+    .rank-text {
+      color: var(--accent-cyan);
+      font-size: 1.5rem;
+      font-weight: bold;
+      margin: 0;
+      line-height: 1.2;
+    }
+    .rank-change-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       padding: 2px 9px;
       border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 800;
+      font-size: 0.82rem;
+      font-weight: bold;
       letter-spacing: 0.3px;
       line-height: 1.3;
       white-space: nowrap;
     }
-    .rank-delta-up { background: var(--rank-up-bg); color: var(--rank-up-text); border: 1px solid var(--rank-up-border); }
-    .rank-delta-down { background: var(--rank-down-bg); color: var(--rank-down-text); border: 1px solid var(--rank-down-border); }
-    .rank-delta-same { background: var(--rank-same-bg); color: var(--rank-same-text); border: 1px solid var(--rank-same-border); }
-    .suggest-delta { font-size: 0.72rem; padding: 1px 6px; margin-left: 2px; }
-    .suggest-item:hover .rank-delta { background: rgba(0,0,0,0.2); color: var(--btn-text); border-color: transparent; }
+    .rank-change-badge.compact {
+      padding: 1px 6px;
+      font-size: 0.72rem;
+    }
+    .rank-change-up {
+      background: rgba(34, 197, 94, 0.18);
+      color: #4ade80;
+      border: 1px solid rgba(74, 222, 128, 0.45);
+    }
+    .rank-change-down {
+      background: rgba(239, 68, 68, 0.18);
+      color: #f87171;
+      border: 1px solid rgba(248, 113, 113, 0.45);
+    }
+    .rank-change-same {
+      background: rgba(148, 163, 184, 0.16);
+      color: var(--text-muted);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    :root[data-theme="light"] .rank-change-up {
+      background: rgba(22, 163, 74, 0.12);
+      color: #15803d;
+      border-color: rgba(22, 163, 74, 0.4);
+    }
+    :root[data-theme="light"] .rank-change-down {
+      background: rgba(220, 38, 38, 0.12);
+      color: #b91c1c;
+      border-color: rgba(220, 38, 38, 0.35);
+    }
 
-    .name-char-container { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
-    .name-text { color: var(--text-high); font-size: clamp(1.2rem, 5vw, 2rem); font-weight: bold; margin: 0; white-space: nowrap; }
-    /* ▼ 国旗アイコン（日本国旗と同じ 3:2 比率に統一） */
+    /* プレイヤー名・国旗（日本国旗と同じ完全な 3 : 2 比率に統一）・キャラアイコン */
+    .name-char-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
     .country-flag {
       width: 33px;
       height: 22px;
-      border-radius: 3px;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.45);
-      border: 1px solid rgba(255,255,255,0.18);
-      flex-shrink: 0;
+      aspect-ratio: 3 / 2;
       object-fit: cover;
-      object-position: center;
+      object-position: center center;
+      border-radius: 3px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      flex-shrink: 0;
       display: inline-block;
+      vertical-align: middle;
+      background-color: transparent;
     }
-    .suggest-flag {
+    .country-flag.flag-left { object-position: left center; }
+    .country-flag.flag-pad-red { object-fit: contain; background-color: #d52b1e; }
+    .country-flag.flag-pad-vatican { object-fit: contain; background-color: #ffffff; }
+    .country-flag.suggest-flag {
       width: 21px;
       height: 14px;
       border-radius: 2px;
-      vertical-align: -2px;
-      margin-right: 5px;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.35);
-      object-fit: cover;
-      object-position: center;
-      display: inline-block;
     }
-    /* 左上に紋章・星条がある横長国旗は右側を削って左の紋章を守る */
-    .flag-crop-left {
-      object-position: left center;
+    :root[data-theme="light"] .country-flag {
+      border: 1px solid rgba(15, 23, 42, 0.2);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.15);
     }
-    /* スイス等の正方形国旗は左右に背景色を補完して 3:2 に整える */
-    .flag-pad-ch {
-      object-fit: contain;
-      background-color: #d52b1e;
+
+    .name-text {
+      color: var(--text-high);
+      font-size: clamp(1.2rem, 5vw, 2rem);
+      font-weight: bold;
+      margin: 0;
+      white-space: nowrap;
     }
-    .flag-pad-va {
-      object-fit: contain;
-      background-color: #ffffff;
+
+    .char-icon-group {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      background: var(--icon-bg);
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      flex-shrink: 0;
     }
-    
-    .char-icon-group { display: flex; gap: 4px; align-items: center; background: var(--icon-bg); padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border-color); flex-shrink: 0; }
     .char-icon { width: 32px; height: 32px; object-fit: contain; }
-    
-    .score-box { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
-    .score-label { font-size: 0.85rem; color: var(--text-muted); margin-bottom: -4px; letter-spacing: 0.5px; }
-    .score-text { color: var(--accent-cyan); font-size: 2rem; font-weight: bold; } 
-    
-    .links-row { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
-    
-    .startgg-link, .supermajor-link { position: relative; z-index: 2; display: inline-flex; align-items: center; }
-    .startgg-icon { height: 26px; width: auto; vertical-align: middle; border-radius: 4px; transition: transform 0.2s ease, opacity 0.2s ease; opacity: 0.9; }
+
+    .score-box {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      text-align: right;
+    }
+    .score-label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: -4px;
+      letter-spacing: 0.5px;
+    }
+    .score-text {
+      color: var(--accent-cyan);
+      font-size: 2rem;
+      font-weight: bold;
+    }
+
+    .links-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 4px;
+      flex-wrap: wrap;
+    }
+    .startgg-link, .supermajor-link {
+      position: relative;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+    }
+    .startgg-icon {
+      height: 26px;
+      width: auto;
+      vertical-align: middle;
+      border-radius: 4px;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+      opacity: 0.9;
+    }
     .startgg-icon:hover { transform: scale(1.1); opacity: 1; }
-    
-    .supermajor-icon { width: 26px; height: auto; vertical-align: middle; border-radius: 4px; transition: transform 0.2s ease, opacity 0.2s ease; opacity: 0.9; }
+    .supermajor-icon {
+      width: 26px;
+      height: auto;
+      vertical-align: middle;
+      border-radius: 4px;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+      opacity: 0.9;
+    }
     .supermajor-icon:hover { transform: scale(1.1); opacity: 1; }
-    
-    .disc-chip { background-color: var(--bg-panel); border: 1px solid var(--border-color); padding: 4px 8px; border-radius: 6px; font-size: 0.85rem; color: var(--text-main); position: relative; z-index: 2; cursor: pointer; transition: all 0.2s; }
-    .disc-chip:hover { background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); color: var(--btn-text); border-color: transparent; }
-    
+
+    .disc-chip {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      color: var(--text-main);
+      position: relative;
+      z-index: 2;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .disc-chip:hover {
+      background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan));
+      color: var(--btn-text);
+      border-color: transparent;
+    }
+
+    /* 履歴カード（公開用：計算順位の補足は出さない） */
     .history-wrapper { display: none; margin-top: 24px; }
     .player-card.expanded .history-wrapper { display: block; }
-    
-    .history-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
-    .history-card { border: 1px solid transparent; border-radius: 12px; padding: 16px; background: linear-gradient(var(--bg-main), var(--bg-main)) padding-box, linear-gradient(to right, var(--accent-teal), var(--accent-cyan)) border-box; display: flex; flex-direction: column; transition: background-color 0.4s ease; }
-    .history-card:hover { background: linear-gradient(var(--bg-hover), var(--bg-hover)) padding-box, linear-gradient(to right, var(--accent-teal), var(--accent-cyan)) border-box; }
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 16px;
+    }
+    .history-card {
+      border: 1px solid transparent;
+      border-radius: 12px;
+      padding: 16px;
+      background:
+        linear-gradient(var(--bg-main), var(--bg-main)) padding-box,
+        linear-gradient(to right, var(--accent-teal), var(--accent-cyan)) border-box;
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.4s ease;
+    }
+    .history-card:hover {
+      background:
+        linear-gradient(var(--bg-hover), var(--bg-hover)) padding-box,
+        linear-gradient(to right, var(--accent-teal), var(--accent-cyan)) border-box;
+    }
     .history-event { color: var(--text-high); font-size: 1.3rem; font-weight: bold; margin-bottom: 4px; }
-    .history-date { color: var(--text-main); font-size: 0.85rem; margin-bottom: 20px; }
+    .history-date { color: var(--text-main); font-size: 0.85rem; margin-bottom: 14px; }
     .history-place { color: var(--accent-cyan); font-size: 2rem; font-weight: bold; text-align: center; margin-top: auto; }
-    
-    table { width: 100%; border-collapse: collapse; border-top: 1px solid var(--border-color); }
-    th { text-align: left; color: var(--text-muted); font-size: 0.9rem; padding: 12px 8px 8px 8px; border-bottom: 1px solid var(--border-color); }
-    td { padding: 12px 8px; font-size: 0.95rem; border-bottom: 1px solid var(--border-color); }
-    
-    #loading { text-align: center; color: var(--accent-cyan); font-size: 1.1rem; margin-top: 50px; line-height: 1.6; }
-    
-    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--modal-bg); display: flex; align-items: center; justify-content: center; z-index: 9999; opacity: 0; visibility: hidden; transition: opacity 0.25s; }
-    .modal-overlay.show { opacity: 1; visibility: visible; }
-    .modal-box { background: var(--bg-panel); padding: 28px; border-radius: 12px; border: 1px solid transparent; background: linear-gradient(var(--bg-panel), var(--bg-panel)) padding-box, linear-gradient(to right, var(--accent-teal), var(--accent-cyan)) border-box; text-align: center; max-width: 380px; width: 90%; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
-    .modal-box input { width: 100%; padding: 12px; margin: 15px 0; background: var(--bg-input); border: 1px solid var(--accent-teal); color: var(--text-high); border-radius: 8px; box-sizing: border-box; text-align: center; }
-    .modal-box button { width: 100%; padding: 12px; background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); color: var(--btn-text); border: none; border-radius: 8px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
-    .modal-box button.cancel { background: var(--border-color); color: var(--text-high); margin-bottom: 0; }
-    .confirm-actions { display: flex; gap: 10px; margin-top: 18px; }
-    .confirm-actions button { margin-bottom: 0; }
+
+    #loading {
+      text-align: center;
+      color: var(--accent-cyan);
+      font-size: 1.1rem;
+      margin-top: 50px;
+      line-height: 1.6;
+    }
+
+    /* シード設定画面 */
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--text-muted);
+      color: var(--text-main);
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 0.95rem;
+      cursor: pointer;
+      margin-bottom: 24px;
+    }
+    .seed-input-group {
+      background: var(--bg-panel);
+      padding: 25px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      margin-bottom: 20px;
+      display: flex;
+      gap: 15px;
+    }
+    .seed-input-group input {
+      flex: 1;
+      padding: 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--accent-teal);
+      color: var(--text-high);
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    .seed-input-group button {
+      background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan));
+      color: var(--btn-text);
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      padding: 12px 24px;
+      white-space: nowrap;
+    }
+
+    .push-seed-btn {
+      width: 100%;
+      padding: 16px 24px;
+      margin-bottom: 18px;
+      background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan));
+      color: var(--btn-text);
+      border: none;
+      border-radius: 999px;
+      font-size: 1.05rem;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(102, 252, 241, 0.25);
+      transition: transform 0.15s, opacity 0.2s;
+    }
+    .push-seed-btn:hover { opacity: 0.92; }
+    .push-seed-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    /* Station 自動待機・予約パネル */
+    .station-panel {
+      background: var(--bg-panel);
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid var(--accent-teal);
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .station-panel-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+    .station-panel-left { display: flex; flex-direction: column; gap: 4px; }
+    .station-panel-title {
+      color: var(--accent-cyan);
+      font-weight: bold;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .station-panel-desc { color: var(--text-muted); font-size: 0.85rem; }
+    .station-panel-right { display: flex; align-items: center; gap: 15px; }
+
+    .station-status-bar {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: bold;
+      line-height: 1.5;
+      border: 1px solid var(--border-color);
+      background: var(--bg-input);
+    }
+    .station-status-bar.watching {
+      display: block;
+      border-color: #f59e0b;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.12);
+    }
+    .station-status-bar.completed {
+      display: block;
+      border-color: #22c55e;
+      color: #4ade80;
+      background: rgba(34, 197, 94, 0.12);
+    }
+    .station-status-bar.expired {
+      display: block;
+      border-color: #94a3b8;
+      color: #94a3b8;
+      background: rgba(148, 163, 184, 0.12);
+    }
+    :root[data-theme="light"] .station-status-bar.watching {
+      color: #b45309;
+      background: rgba(245, 158, 11, 0.14);
+    }
+    :root[data-theme="light"] .station-status-bar.completed {
+      color: #15803d;
+      background: rgba(22, 163, 74, 0.12);
+    }
+    :root[data-theme="light"] .station-status-bar.expired { color: #475569; }
+    .station-status-sub {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: normal;
+      opacity: 0.9;
+      margin-top: 3px;
+    }
+    .pulse-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f59e0b;
+      margin-right: 6px;
+      vertical-align: middle;
+      animation: stationPulse 1.4s infinite;
+    }
+    @keyframes stationPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+
+    .switch { position: relative; display: inline-block; width: 56px; height: 30px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: var(--bg-input);
+      border: 2px solid var(--border-color);
+      transition: .3s;
+      border-radius: 30px;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 3px;
+      bottom: 3px;
+      background-color: var(--text-muted);
+      transition: .3s;
+      border-radius: 50%;
+    }
+    input:checked + .slider {
+      background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan));
+      border-color: var(--accent-cyan);
+    }
+    input:checked + .slider:before {
+      transform: translateX(26px);
+      background-color: #05071D;
+    }
+
+    .station-assign-btn {
+      background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan));
+      color: var(--btn-text);
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-weight: bold;
+      font-size: 0.92rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .station-assign-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .seed-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .reset-order-btn {
+      background: var(--bg-panel);
+      border: 1px solid var(--accent-teal);
+      color: var(--accent-cyan);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .reset-order-btn:hover { background: var(--bg-hover); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border-top: 1px solid var(--border-color);
+    }
+    th {
+      text-align: left;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      padding: 12px 8px 8px 8px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    td {
+      padding: 12px 8px;
+      font-size: 0.95rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+    tbody tr.seed-row { cursor: grab; transition: background-color 0.15s; }
+    tbody tr.seed-row:hover { background-color: var(--bg-hover); }
+    tbody tr.seed-row.dragging { opacity: 0.45; }
+    tbody tr.seed-row.drag-over { border-top: 2px solid var(--accent-cyan); }
+
+    .champ-badge {
+      background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan));
+      color: var(--btn-text);
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      font-weight: bold;
+      margin-left: 6px;
+    }
+    .player-link {
+      color: var(--text-high);
+      text-decoration: none;
+      font-weight: bold;
+      transition: color 0.2s;
+    }
+    .player-link:hover {
+      color: var(--accent-cyan);
+      text-decoration: underline;
+    }
+
+    /* カスタム確認モーダル（confirm()不使用） */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--modal-bg);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      z-index: 10000;
+    }
+    .modal-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--accent-teal);
+      border-radius: 14px;
+      max-width: 460px;
+      width: 100%;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+    .modal-message {
+      color: var(--text-high);
+      font-size: 0.98rem;
+      line-height: 1.6;
+      margin-bottom: 20px;
+      white-space: pre-wrap;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .modal-btn {
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 0.92rem;
+      cursor: pointer;
+      border: none;
+    }
+    .modal-btn-cancel {
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+    }
+    .modal-btn-ok {
+      background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan));
+      color: var(--btn-text);
+    }
 
     /* トースト通知 */
     #toast {
@@ -253,106 +872,62 @@
       border-radius: 999px;
       font-weight: bold;
       font-size: 0.9rem;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.25s, transform 0.25s;
-      z-index: 10000;
+      z-index: 9999;
       max-width: 90vw;
       text-align: center;
     }
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-    .back-btn { display: inline-flex; align-items: center; gap: 8px; background: var(--bg-panel); border: 1px solid var(--text-muted); color: var(--text-main); padding: 10px 20px; border-radius: 8px; font-weight: bold; font-size: 0.95rem; cursor: pointer; margin-bottom: 24px; }
-    .seed-input-group { background: var(--bg-panel); padding: 25px; border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 20px; display: flex; gap: 15px; }
-    .seed-input-group input { flex: 1; padding: 12px; background: var(--bg-input); border: 1px solid var(--accent-teal); color: var(--text-high); border-radius: 8px; }
-    .seed-input-group button { background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); color: var(--btn-text); border: none; border-radius: 8px; font-weight: bold; cursor: pointer; padding: 12px 24px; }
-    .auto-update-btn { width: 100%; padding: 16px; font-size: 1.1rem; background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); color: var(--btn-text); border: none; border-radius: 50px; font-weight: bold; cursor: pointer; margin-bottom: 15px; }
-    
-    .station-panel { background: var(--bg-panel); padding: 20px; border-radius: 12px; border: 1px solid var(--accent-teal); margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap; }
-    .station-panel-left { display: flex; flex-direction: column; gap: 4px; }
-    .station-panel-title { color: var(--accent-cyan); font-weight: bold; font-size: 1rem; display: flex; align-items: center; gap: 6px; }
-    .station-panel-desc { color: var(--text-muted); font-size: 0.85rem; }
-    .station-panel-right { display: flex; align-items: center; gap: 15px; }
-    
-    .switch { position: relative; display: inline-block; width: 56px; height: 30px; }
-    .switch input { opacity: 0; width: 0; height: 0; }
-    .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--bg-input); border: 2px solid var(--accent-cyan); transition: .3s; border-radius: 30px; }
-    .slider:before { position: absolute; content: ""; height: 22px; width: 22px; left: 2px; bottom: 2px; background-color: var(--text-muted); transition: .3s; border-radius: 50%; }
-    input:checked + .slider { background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); border-color: var(--accent-cyan); }
-    input:checked + .slider:before { transform: translateX(26px); background-color: var(--bg-input); }
-    
-    .station-assign-btn { padding: 10px 20px; background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); color: var(--btn-text); border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: opacity 0.2s; white-space: nowrap; }
-    .station-assign-btn:disabled { background: var(--border-color); color: var(--text-muted); cursor: not-allowed; opacity: 0.5; }
-    
-    .reset-order-btn { background: var(--bg-panel); border: 1px solid var(--accent-teal); color: var(--accent-cyan); padding: 6px 12px; border-radius: 6px; font-size: 0.85rem; font-weight: bold; cursor: pointer; transition: all 0.2s; }
-    .reset-order-btn:hover { background: var(--accent-teal); color: var(--btn-text); }
-
-    .champ-badge { background: linear-gradient(to right, var(--accent-teal), var(--accent-cyan)); color: var(--btn-text); padding: 2px 8px; border-radius: 12px; font-size: 0.8rem; font-weight: bold; margin-left: 6px; border: none; }
-    .player-link { color: var(--text-high); text-decoration: none; font-weight: bold; transition: color 0.2s; }
-    .player-link:hover { color: var(--accent-cyan); text-decoration: underline; }
-    
-    .draggable-row { cursor: grab; transition: background-color 0.2s; }
-    .draggable-row:active { cursor: grabbing; }
-    .draggable-row:hover { background-color: var(--bg-hover); }
-    .drag-over { border-top: 2px solid var(--accent-cyan); background-color: var(--bg-panel) !important; }
-    
     @media (max-width: 600px) {
-      .top-controls { flex-direction: column; align-items: stretch; margin-bottom: 16px; gap: 12px; } 
-      .search-container { max-width: 100%; } 
+      body { padding: 18px 12px 50px 12px; }
+      .top-controls { margin-bottom: 16px; }
       .pagination { gap: 5px; }
       .page-btn { padding: 6px 8px; font-size: 0.8rem; }
-      
       .player-card { padding: 16px; margin-bottom: 16px; }
       .score-text { font-size: 1.6rem; }
       .rank-text { font-size: 1.3rem; }
-      .rank-delta { font-size: 0.72rem; padding: 2px 7px; }
       .country-flag { width: 27px; height: 18px; }
-      
-      .suggest-item { flex-wrap: wrap; gap: 6px; }
-      .suggest-official { font-size: 0.65rem; }
-      
-      .history-grid { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 12px; padding-bottom: 10px; -webkit-overflow-scrolling: touch; }
-      .history-grid::-webkit-scrollbar { height: 4px; }
-      .history-grid::-webkit-scrollbar-track { background: transparent; }
-      .history-grid::-webkit-scrollbar-thumb { background: var(--accent-teal); border-radius: 4px; }
-      .history-card { flex: 0 0 130px; padding: 12px; }
+      .history-grid {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 12px;
+        padding-bottom: 10px;
+        -webkit-overflow-scrolling: touch;
+      }
+      .history-card { flex: 0 0 140px; padding: 12px; }
       .history-event { font-size: 1.1rem; margin-bottom: 2px; }
-      .history-date { font-size: 0.75rem; margin-bottom: 12px; }
+      .history-date { font-size: 0.75rem; margin-bottom: 10px; }
       .history-place { font-size: 1.5rem; }
+      .seed-input-group { flex-direction: column; padding: 16px; }
     }
   </style>
 </head>
 <body>
 
+  <!-- トースト通知 -->
   <div id="toast"></div>
 
-  <!-- 管理者パスワード認証モーダル -->
-  <div id="password-modal" class="modal-overlay">
+  <!-- カスタム確認モーダル -->
+  <div id="confirmModal" class="modal-overlay hidden">
     <div class="modal-box">
-      <h3 style="color:var(--accent-cyan); margin-top:0;">管理者認証</h3>
-      <input type="password" id="authPassword" placeholder="パスワードを入力" onkeypress="if(event.key==='Enter') checkPassword()">
-      <button onclick="checkPassword()">ログイン</button>
-      <button class="cancel" onclick="closeModal()">キャンセル</button>
-    </div>
-  </div>
-
-  <!-- 汎用確認モーダル -->
-  <div id="confirm-modal" class="modal-overlay">
-    <div class="modal-box">
-      <h3 style="color:var(--accent-cyan); margin-top:0;">確認</h3>
-      <p id="confirm-message" style="color:var(--text-main); font-size:0.95rem; line-height:1.6; margin:10px 0;"></p>
-      <div class="confirm-actions">
-        <button class="cancel" onclick="resolveConfirm(false)">キャンセル</button>
-        <button onclick="resolveConfirm(true)">実行する</button>
+      <div id="confirmModalMsg" class="modal-message"></div>
+      <div class="modal-actions">
+        <button id="confirmCancelBtn" class="modal-btn modal-btn-cancel">キャンセル</button>
+        <button id="confirmOkBtn" class="modal-btn modal-btn-ok">実行する</button>
       </div>
     </div>
   </div>
 
+  <!-- メインランキング画面 -->
   <div id="view-ranking" class="container">
     <div class="top-controls">
       <div class="top-controls-top">
-        <div style="display: flex; align-items: center; gap: 8px; margin-right: 10px;">
+        <div style="display: flex; align-items: center; gap: 8px; margin-right: 6px;">
           <span style="font-size: 1.1rem;">🌙</span>
           <label class="theme-switch" title="テーマ切り替え">
             <input type="checkbox" id="themeToggleCheckbox" onchange="toggleTheme()">
@@ -360,63 +935,73 @@
           </label>
           <span style="font-size: 1.1rem;">☀️</span>
         </div>
-        <button class="admin-btn" onclick="openModal()">⚙️ シード設定</button>
+        <button class="admin-btn" onclick="openSeeding()">⚙️ シード設定</button>
       </div>
+
       <div class="search-container">
         <div class="search-wrapper">
           <input type="text" id="searchInput" placeholder="プレイヤー名 または Discriminator で検索..." oninput="handleSearchInput()" onkeydown="if(event.key==='Enter') searchPlayer()" autocomplete="off">
           <ul id="suggestList" class="suggest-list hidden"></ul>
         </div>
-        <button onclick="searchPlayer()">🔍</button>
+        <button onclick="searchPlayer()" aria-label="検索">🔍</button>
       </div>
     </div>
-    
+
     <div class="pagination" id="pagination-top"></div>
     <div id="loading">ランキングデータを読み込み中...</div>
     <div id="ranking-list"></div>
     <div class="pagination" id="pagination-bottom" style="margin-top: 24px;"></div>
   </div>
 
+  <!-- シード設定＆Station自動割り振り画面 -->
   <div id="view-seeding" class="container hidden">
     <button class="back-btn" onclick="showRanking()">↩️ ランキングに戻る</button>
-    <h1 style="color:var(--accent-cyan); text-align:center;">MTPR Seeding Tool</h1>
+    <h1 style="color:var(--accent-cyan); text-align:center; margin-top:0;">MTPR Seeding Tool</h1>
+
     <div class="seed-input-group">
-      <input type="text" id="tSlug" placeholder="大会番号 (例: 240) または test を入力" onkeypress="if(event.key==='Enter') genSeed()">
+      <input type="text" id="tSlug" placeholder="大会番号 (例: 254) / URL / test を入力" onkeypress="if(event.key==='Enter') genSeed()">
       <button onclick="genSeed()">シード作成</button>
     </div>
-    <div id="seed-loading" style="display:none; text-align:center; color:var(--accent-cyan);">処理中...</div>
-    
+
+    <div id="seed-loading" style="display:none; text-align:center; color:var(--accent-cyan); margin:20px 0;">
+      start.ggから参加者とシード情報を読み込み中...
+    </div>
+
     <div id="resultArea" style="display:none;">
-      <h2 id="eventName" style="color:var(--accent-cyan); text-align:center;"></h2>
-      
-      <button class="auto-update-btn" onclick="executeSeeding()">🚀 start.ggへシードを自動反映する</button>
-      
+      <h2 id="eventName" style="color:var(--accent-cyan); text-align:center; margin-bottom:20px;"></h2>
+
+      <button id="pushSeedBtn" class="push-seed-btn" onclick="pushSeedingToStartGG()">🚀 start.ggへシードを自動反映する</button>
+
+      <!-- Station自動割り振り（事前予約モード）パネル -->
       <div class="station-panel">
-        <div class="station-panel-left">
-          <div class="station-panel-title">🎛️ Stationを自動で割り振る</div>
-          <div class="station-panel-desc">対象: Losers Top 8 〜 Top 16</div>
+        <div class="station-panel-top">
+          <div class="station-panel-left">
+            <div class="station-panel-title">🎛️ Station自動割り振り（事前予約モード）</div>
+            <div class="station-panel-desc">対象: Losers Top 8 〜 Top 16（ONでPublic＆In Progress後に自動実行）</div>
+          </div>
+          <div class="station-panel-right">
+            <label class="switch" title="自動待機（予約）のON/OFF">
+              <input type="checkbox" id="stationToggle" onchange="toggleStationSwitch()">
+              <span class="slider"></span>
+            </label>
+            <button id="stationAssignBtn" class="station-assign-btn" onclick="executeStationAssignment()">⚡ 今すぐ割り振る</button>
+          </div>
         </div>
-        <div class="station-panel-right">
-          <label class="switch" title="自動割り振りの有効/無効">
-            <input type="checkbox" id="stationToggle" onchange="toggleStationSwitch()">
-            <span class="slider"></span>
-          </label>
-          <button id="stationAssignBtn" class="station-assign-btn" disabled onclick="executeStationAssignment()">⚡ Stationを今すぐ割り振る</button>
-        </div>
+        <div id="stationStatusBar" class="station-status-bar"></div>
       </div>
-      
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
-        <button class="reset-order-btn" onclick="resetSeedOrderToScore()">🔄 手動並び替えをリセット（純粋なスコア順に戻す）</button>
-        <span style="color:var(--text-muted); font-size:0.9rem;">※行をドラッグ＆ドロップで手動並び替えできます</span>
+
+      <div class="seed-toolbar">
+        <button class="reset-order-btn" onclick="resetManualSeedOrder()">🔄 手動並び替えをリセット（純粋なスコア順に戻す）</button>
+        <span style="font-size:0.85rem; color:var(--text-muted);">※行をドラッグ＆ドロップで手動並び替えできます</span>
       </div>
-      
+
       <table>
         <thead>
           <tr>
             <th width="10%" style="text-align:center;">Seed</th>
-            <th width="30%">Player</th>
-            <th width="45%">Result <span style="font-size:0.75rem; font-weight:normal;">(直近3大会)</span></th>
-            <th width="15%" style="text-align:right;">Score</th>
+            <th width="34%">Player</th>
+            <th width="42%">Result <span style="font-size:0.75rem; font-weight:normal;">(直近3大会)</span></th>
+            <th width="14%" style="text-align:right;">Score</th>
           </tr>
         </thead>
         <tbody id="seedListBody"></tbody>
@@ -426,141 +1011,157 @@
 
   <script>
     const GAS_URL = "https://script.google.com/macros/s/AKfycby7LcmYBeJ4RwtlUrjLkTcU_NyDCZg1jm9R3HVXdNMJsSE2p6Bh08tn7uIlWygTqFeleQ/exec";
-    const STARTGG_ICON_URL = "https://i.imgur.com/fd8fScu.png"; 
-    const SUPERMAJOR_ICON_URL = "https://www.supermajor.gg/app-icon-cropped.png"; 
-    const SECRET_KEY = "SumapaPartyEveryday1919";
-    const SEED_STORAGE_PREFIX = "wsp_seed_order_v2_";
-    const CAUTION_IMG = `<img src="https://bizillust.nds-tyo.co.jp/wp-content/uploads/2020/12/other-warning-01-red.png" style="height:1.2em; vertical-align:-0.2em;">`;
-
-    // サンドボックス環境でも安全に localStorage を扱うヘルパー
-    function safeGetStorage(key) {
-      try { return localStorage.getItem(key); } catch (e) { return null; }
-    }
-    function safeSetStorage(key, value) {
-      try { localStorage.setItem(key, value); } catch (e) {}
-    }
-    function safeRemoveStorage(key) {
-      try { localStorage.removeItem(key); } catch (e) {}
-    }
-
-    // トースト通知・カスタム確認ダイアログ
-    let toastTimer = null;
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.add('show');
-      if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
-    }
-
-    let confirmResolver = null;
-    function showConfirm(message) {
-      return new Promise(resolve => {
-        confirmResolver = resolve;
-        document.getElementById('confirm-message').textContent = message;
-        document.getElementById('confirm-modal').classList.add('show');
-      });
-    }
-    function resolveConfirm(result) {
-      document.getElementById('confirm-modal').classList.remove('show');
-      if (confirmResolver) {
-        confirmResolver(result);
-        confirmResolver = null;
-      }
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      updateThemeIcon(document.documentElement.getAttribute('data-theme'));
-    });
-
-    function toggleTheme() {
-      const cb = document.getElementById('themeToggleCheckbox');
-      const next = cb.checked ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      safeSetStorage('wsp_theme', next);
-    }
-
-    function updateThemeIcon(theme) {
-      const cb = document.getElementById('themeToggleCheckbox');
-      if (cb) cb.checked = (theme === 'light');
-    }
-
-    function getCharIconUrl(charName) {
-      if (!charName || charName === "Unknown" || charName === "Random Character" || charName === "NoData" || charName === "InvalidID") return null;
-      let formattedName = String(charName).trim();
-      if (formattedName === "Pyra and Mythra") {
-        formattedName = "Pyra & Mythra";
-      }
-      return `./fighters/${encodeURIComponent(formattedName)}.png`;
-    }
-
-    // ▼ 順位変動バッジのHTML生成（初出場＝nullの場合は空文字を返す）
-    function buildRankChangeBadge(rankChange, extraClass = '') {
-      if (rankChange === null || rankChange === undefined || isNaN(Number(rankChange))) {
-        return '';
-      }
-      const diff = Number(rankChange);
-      const cls = extraClass ? ` ${extraClass}` : '';
-      if (diff > 0) {
-        return `<span class="rank-delta rank-delta-up${cls}" title="前回比 +${diff}位上昇">▲ +${diff}</span>`;
-      }
-      if (diff < 0) {
-        return `<span class="rank-delta rank-delta-down${cls}" title="前回比 ${Math.abs(diff)}位下降">▼ -${Math.abs(diff)}</span>`;
-      }
-      return `<span class="rank-delta rank-delta-same${cls}" title="前回比 変動なし">±0</span>`;
-    }
-
-    // ▼ 国旗アイコンのHTML生成（日本国旗と同じ 3:2 比率・未設定なら非表示）
-    const LEFT_CANTON_FLAGS = new Set(['us', 'au', 'nz', 'tw', 'my', 'cl', 'gr', 'uy', 'pr', 'lr', 'tg']);
-    function buildCountryFlagHtml(countryCode, className = 'country-flag') {
-      if (!countryCode || !/^[a-z]{2}$/i.test(String(countryCode).trim())) {
-        return '';
-      }
-      const code = String(countryCode).trim().toLowerCase();
-      let ratioClass = '';
-      if (code === 'ch') {
-        ratioClass = ' flag-pad-ch';
-      } else if (code === 'va') {
-        ratioClass = ' flag-pad-va';
-      } else if (LEFT_CANTON_FLAGS.has(code)) {
-        ratioClass = ' flag-crop-left';
-      }
-      return `<img src="https://flagcdn.com/w80/${code}.png" srcset="https://flagcdn.com/w160/${code}.png 2x" alt="${code.toUpperCase()}" title="${code.toUpperCase()}" class="${className}${ratioClass}" loading="lazy" onerror="this.style.display='none'">`;
-    }
+    const STARTGG_ICON_URL = "https://i.imgur.com/fd8fScu.png";
+    const SUPERMAJOR_ICON_URL = "https://www.supermajor.gg/app-icon-cropped.png";
+    const CAUTION_IMG = '<img src="https://bizillust.nds-tyo.co.jp/wp-content/uploads/2020/12/other-warning-01-red.png" style="height:1.2em; vertical-align:-0.2em;" alt="警告">';
 
     let allData = [];
     let currentPage = 1;
     const itemsPerPage = 50;
     let latestWspNum = 0;
 
-    function openModal() {
-      const expiry = safeGetStorage('wsp_auth_expiry');
-      if (expiry && Date.now() < parseInt(expiry)) {
-        document.getElementById('view-ranking').classList.add('hidden');
-        document.getElementById('view-seeding').classList.remove('hidden');
-      } else {
-        document.getElementById('authPassword').value = '';
-        document.getElementById('password-modal').classList.add('show');
-        document.getElementById('authPassword').focus();
-      }
-    }
-    function closeModal() { document.getElementById('password-modal').classList.remove('show'); }
-    function checkPassword() {
-      if (document.getElementById('authPassword').value === SECRET_KEY) {
-        safeSetStorage('wsp_auth_expiry', String(Date.now() + 10 * 60 * 1000)); 
-        closeModal(); document.getElementById('view-ranking').classList.add('hidden'); document.getElementById('view-seeding').classList.remove('hidden');
-      } else {
-        showToast("パスワードが違います");
-      }
-    }
-    function showRanking() { document.getElementById('view-seeding').classList.add('hidden'); document.getElementById('view-ranking').classList.remove('hidden'); }
-    function getOrdinal(n) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
-    function toggleCard(element, event) { if (event.target.tagName.toLowerCase() === 'a' || event.target.closest('.disc-chip') || event.target.tagName.toLowerCase() === 'img') return; element.classList.toggle('expanded'); }
+    let gId = null;
+    let gList = [];
+    let gDefaultList = [];
+    let gEventName = "";
+    let dragSrcIndex = null;
+    let stationPollTimer = null;
 
+    // トースト表示
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+    }
+
+    // カスタム確認モーダル（PromiseでOK/キャンセルを返す）
+    function showConfirm(message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirmModal');
+        const msgEl = document.getElementById('confirmModalMsg');
+        const okBtn = document.getElementById('confirmOkBtn');
+        const cancelBtn = document.getElementById('confirmCancelBtn');
+
+        msgEl.textContent = message;
+        modal.classList.remove('hidden');
+
+        const cleanup = (result) => {
+          modal.classList.add('hidden');
+          okBtn.onclick = null;
+          cancelBtn.onclick = null;
+          resolve(result);
+        };
+        okBtn.onclick = () => cleanup(true);
+        cancelBtn.onclick = () => cleanup(false);
+      });
+    }
+
+    // HTMLエスケープ
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // テーマ管理
+    document.addEventListener('DOMContentLoaded', () => {
+      const theme = document.documentElement.getAttribute('data-theme') || 'dark';
+      const cb = document.getElementById('themeToggleCheckbox');
+      if (cb) cb.checked = (theme === 'light');
+    });
+
+    function toggleTheme() {
+      const cb = document.getElementById('themeToggleCheckbox');
+      const next = cb && cb.checked ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try {
+        localStorage.setItem('wsp_theme', next);
+      } catch (e) {}
+    }
+
+    // 画面遷移
+    function openSeeding() {
+      document.getElementById('view-ranking').classList.add('hidden');
+      document.getElementById('view-seeding').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function showRanking() {
+      stopStationStatusPolling();
+      document.getElementById('view-seeding').classList.add('hidden');
+      document.getElementById('view-ranking').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // 序数表記（1st, 2nd, 3rd...）
+    function getOrdinal(n) {
+      const s = ["th", "st", "nd", "rd"];
+      const v = n % 100;
+      return n + (s[(v - 20) % 10] || s[v] || s[0]);
+    }
+
+    // キャラアイコンURL生成
+    function getCharIconUrl(charName) {
+      if (!charName || charName === "Unknown" || charName === "Random Character" || charName === "NoData" || charName === "InvalidID") return null;
+      let formattedName = String(charName).trim();
+      if (formattedName === "Pyra and Mythra") formattedName = "Pyra & Mythra";
+      return `./fighters/${encodeURIComponent(formattedName)}.png`;
+    }
+
+    // 順位変動バッジHTML生成（初出場=nullは非表示、0は±0）
+    function buildRankChangeBadge(rankChange, compact) {
+      if (rankChange === null || rankChange === undefined || rankChange === "" || isNaN(Number(rankChange))) {
+        return "";
+      }
+      const diff = Number(rankChange);
+      const compactCls = compact ? " compact" : "";
+      if (diff > 0) {
+        return `<span class="rank-change-badge rank-change-up${compactCls}" title="前回比 +${diff}ランク上昇">▲ +${diff}</span>`;
+      } else if (diff < 0) {
+        return `<span class="rank-change-badge rank-change-down${compactCls}" title="前回比 ${diff}ランク下降">▼ ${diff}</span>`;
+      } else {
+        return `<span class="rank-change-badge rank-change-same${compactCls}" title="前回比 変動なし">±0</span>`;
+      }
+    }
+
+    // 国旗アイコンHTML生成（日本国旗と同じ 3 : 2 比率に統一）
+    // ・左上に紋章がある横長国旗（アメリカ・オーストラリア等）は右側をトリミング
+    // ・正方形国旗（スイス等）は背景色で左右を補完
+    function buildCountryFlagHtml(countryCode, isSuggest) {
+      if (!countryCode || typeof countryCode !== "string") return "";
+      const code = countryCode.trim().toLowerCase();
+      if (!/^[a-z]{2}$/.test(code)) return "";
+
+      const leftAlignedFlags = new Set(["us", "au", "nz", "my", "gr", "cl", "tw", "ws", "to", "fj", "tv", "ck", "nu"]);
+      let extraCls = "";
+      if (code === "ch") extraCls = " flag-pad-red";
+      else if (code === "va") extraCls = " flag-pad-vatican";
+      else if (leftAlignedFlags.has(code)) extraCls = " flag-left";
+
+      const sizeCls = isSuggest ? " suggest-flag" : "";
+      return `<img src="https://flagcdn.com/w80/${code}.png" srcset="https://flagcdn.com/w160/${code}.png 2x" alt="${code.toUpperCase()}" title="${code.toUpperCase()}" class="country-flag${sizeCls}${extraCls}" loading="lazy" onerror="this.style.display='none'">`;
+    }
+
+    // カード開閉
+    function toggleCard(element, event) {
+      if (event.target.tagName.toLowerCase() === 'a' || event.target.closest('.disc-chip')) return;
+      element.classList.toggle('expanded');
+    }
+
+    // Discriminatorコピー（iframeでも安全な execCommand フォールバック付き）
     function copyDisc(event, el) {
       event.stopPropagation();
       const text = el.dataset.disc || "";
-      const finishCopy = () => {
+      if (!text) return;
+
+      const showCopied = () => {
         const originalHtml = el.innerHTML;
         el.innerHTML = "✅ Copied!";
         el.style.background = "linear-gradient(to right, var(--accent-teal), var(--accent-cyan))";
@@ -572,64 +1173,74 @@
         }, 1500);
       };
 
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.left = '-9999px';
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-        finishCopy();
-      } catch (e) {
-        showToast("コピーに失敗しました");
+      const fallbackCopy = () => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showCopied();
+        } catch (e) {
+          showToast("コピーに失敗しました");
+        }
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(showCopied).catch(fallbackCopy);
+      } else {
+        fallbackCopy();
       }
-      document.body.removeChild(ta);
     }
 
+    // 表示スコア計算（対数正規化 0〜100.00）
     function getDisplayScore(rawScore) {
-       if (allData.length === 0) return "0.00";
-       const maxScore = allData[0].score;
-       if (rawScore <= 0 || maxScore <= 0) return "0.00";
-       const logScore = Math.log10(rawScore + 1);
-       const logMax = Math.log10(maxScore + 1);
-       return ((logScore / logMax) * 100).toFixed(2);
+      if (allData.length === 0) return "0.00";
+      const maxScore = allData[0].score;
+      if (rawScore <= 0 || maxScore <= 0) return "0.00";
+      const logScore = Math.log10(rawScore + 1);
+      const logMax = Math.log10(maxScore + 1);
+      return ((logScore / logMax) * 100).toFixed(2);
     }
 
+    // 検索サジェスト
     function handleSearchInput() {
       const query = document.getElementById('searchInput').value.trim().toLowerCase();
       const suggestList = document.getElementById('suggestList');
       suggestList.innerHTML = '';
-      
       if (!query) {
         suggestList.classList.add('hidden');
         return;
       }
-      
-      const matchedPlayers = allData.filter(p => 
+
+      const matchedPlayers = allData.filter(p =>
         p.name.toLowerCase().includes(query) || (p.disc && p.disc.toLowerCase().includes(query))
       ).slice(0, 15);
-      
+
       if (matchedPlayers.length === 0) {
         suggestList.classList.add('hidden');
         return;
       }
-      
+
       const totalPlayers = allData.length;
-      
+      const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`(${escapedQuery})`, 'gi');
+
       matchedPlayers.forEach(p => {
         const li = document.createElement('li');
         li.className = 'suggest-item';
-        li.onmousedown = () => selectSuggest(p); 
-        
-        const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-        const highlightedName = p.name.replace(regex, '<span class="match-text">$1</span>');
-        
-        let badgeHtml = p.officialRank ? `<span class="suggest-official">📊 ${p.officialRank}</span>` : '';
+        li.onmousedown = () => selectSuggest(p);
+
+        const highlightedName = escapeHtml(p.name).replace(regex, '<span class="match-text">$1</span>');
+        const badgeHtml = p.officialRank ? `<span class="suggest-official">📊 ${escapeHtml(p.officialRank)}</span>` : '';
         const formattedScore = getDisplayScore(p.score);
-        const deltaHtml = buildRankChangeBadge(p.rankChange, 'suggest-delta');
-        const suggestFlagHtml = buildCountryFlagHtml(p.country, 'suggest-flag');
-        
+        const rankChangeHtml = buildRankChangeBadge(p.rankChange, true);
+        const flagHtml = buildCountryFlagHtml(p.country, true);
+
         let isCaution = false;
         if (p.history && p.history.length > 0) {
           const lastWsp = parseInt(p.history[0].wsp, 10);
@@ -637,39 +1248,29 @@
             isCaution = p.history.slice(0, 3).some(h => h.placement && h.entrants && h.placement <= h.entrants / 2);
           }
         }
-        let cautionIcon = isCaution ? `<span style="font-size:0.7rem; background:#facc15; color:#05071D; padding:2px 4px; border-radius:6px; margin-left:4px; font-weight:bold; display:inline-flex; align-items:center;">${CAUTION_IMG}</span>` : "";
-        
+        const cautionIcon = isCaution
+          ? `<span style="font-size:0.7rem; background:#facc15; color:#05071D; padding:2px 4px; border-radius:6px; margin-left:4px; font-weight:bold; display:inline-flex; align-items:center;">${CAUTION_IMG}</span>`
+          : "";
+
         li.innerHTML = `
           <span class="suggest-rank">${getOrdinal(p.rank)}/${totalPlayers}</span>
-          ${deltaHtml}
+          ${rankChangeHtml}
           <div class="suggest-name-wrapper">
-            <span class="suggest-name">${suggestFlagHtml}${highlightedName} ${cautionIcon}</span>
+            ${flagHtml}
+            <span class="suggest-name">${highlightedName}${cautionIcon}</span>
           </div>
           ${badgeHtml}
           <span class="suggest-score">Score ${formattedScore}</span>
         `;
         suggestList.appendChild(li);
       });
-      
       suggestList.classList.remove('hidden');
-
-      setTimeout(() => {
-        const wrappers = suggestList.querySelectorAll('.suggest-name-wrapper');
-        wrappers.forEach(wrapper => {
-          const nameSpan = wrapper.querySelector('.suggest-name');
-          if (nameSpan.scrollWidth > wrapper.clientWidth) {
-            nameSpan.classList.add('marquee-scroll');
-            const distance = nameSpan.scrollWidth - wrapper.clientWidth;
-            nameSpan.style.setProperty('--scroll-dist', `-${distance}px`);
-            nameSpan.style.animationDuration = `${Math.max(3, distance / 15)}s`;
-          }
-        });
-      }, 50);
     }
 
     document.getElementById('searchInput').addEventListener('blur', () => {
       setTimeout(() => {
-        document.getElementById('suggestList').classList.add('hidden');
+        const list = document.getElementById('suggestList');
+        if (list) list.classList.add('hidden');
       }, 150);
     });
 
@@ -681,10 +1282,13 @@
 
     function searchPlayer() {
       const query = document.getElementById('searchInput').value.trim().toLowerCase();
-      document.getElementById('suggestList').classList.add('hidden'); 
-      
+      document.getElementById('suggestList').classList.add('hidden');
       if (!query) return;
-      const index = allData.findIndex(p => p.name.toLowerCase().includes(query) || (p.disc && p.disc.toLowerCase().includes(query)));
+
+      const index = allData.findIndex(p =>
+        p.name.toLowerCase().includes(query) || (p.disc && p.disc.toLowerCase().includes(query))
+      );
+
       if (index !== -1) {
         const targetPage = Math.floor(index / itemsPerPage) + 1;
         if (currentPage !== targetPage) changePage(targetPage);
@@ -694,11 +1298,7 @@
           if (cards[indexOnPage]) {
             cards[indexOnPage].scrollIntoView({ behavior: 'smooth', block: 'center' });
             cards[indexOnPage].style.boxShadow = '0 0 25px var(--accent-cyan)';
-            cards[indexOnPage].style.background = 'linear-gradient(var(--bg-hover), var(--bg-hover)) padding-box, linear-gradient(to right, var(--accent-teal), var(--accent-cyan)) border-box';
-            setTimeout(() => { 
-              cards[indexOnPage].style.boxShadow = ''; 
-              cards[indexOnPage].style.background = ''; 
-            }, 2000);
+            setTimeout(() => { cards[indexOnPage].style.boxShadow = ''; }, 2000);
           }
         }, 100);
       } else {
@@ -706,26 +1306,32 @@
       }
     }
 
+    // ランキング描画
     function renderPage(page) {
       const container = document.getElementById('ranking-list');
       container.innerHTML = '';
       const startIndex = (page - 1) * itemsPerPage;
       const pageData = allData.slice(startIndex, startIndex + itemsPerPage);
-
       const maxScore = allData.length > 0 ? allData[0].score : 1;
 
+      if (pageData.length === 0) {
+        container.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-muted);">ランキングデータがありません。</div>`;
+        return;
+      }
+
       pageData.forEach(player => {
+        // 履歴カード（公開ページなので実順位/実質人数のみ表示）
         let historyHtml = '';
-        player.history.forEach(h => { 
+        (player.history || []).forEach(h => {
           if (h.wsp && h.placement) {
             historyHtml += `
               <div class="history-card">
-                <div class="history-event">#${h.wsp}</div>
-                <div class="history-date">${h.dateStr}</div>
+                <div class="history-event">#${escapeHtml(h.wsp)}</div>
+                <div class="history-date">${escapeHtml(h.dateStr || "")}</div>
                 <div class="history-place">${getOrdinal(h.placement)}/${h.entrants}</div>
               </div>
             `;
-          } 
+          }
         });
 
         let isCaution = false;
@@ -734,104 +1340,82 @@
           const lastEvent = player.history[0];
           const lastWsp = parseInt(lastEvent.wsp, 10);
           if (!isNaN(lastWsp) && (latestWspNum - lastWsp >= 25)) {
-            const hasGoodResult = player.history.slice(0, 3).some(h => {
-              return h.placement && h.entrants && (h.placement <= h.entrants / 2);
-            });
+            const hasGoodResult = player.history.slice(0, 3).some(h => h.placement && h.entrants && (h.placement <= h.entrants / 2));
             if (hasGoodResult) {
               isCaution = true;
-              cautionText = `${CAUTION_IMG} 最終出場: #${lastEvent.wsp} (${lastEvent.dateStr})`;
+              cautionText = `${CAUTION_IMG} 最終出場: #${escapeHtml(lastEvent.wsp)} (${escapeHtml(lastEvent.dateStr || "")})`;
             }
           }
         }
 
-        let cautionBadgeHtml = '';
-        let cautionClass = '';
-        if (isCaution) {
-          cautionBadgeHtml = `<div class="caution-badge">${cautionText}</div>`;
-          cautionClass = ' caution-card';
-        }
-        
-        let startGgHtml = `<a href="https://start.gg/user/${player.disc.split('-')[0]}" target="_blank" class="startgg-link" title="start.gg Profile">
-                            <img src="${STARTGG_ICON_URL}" alt="start.gg" class="startgg-icon" onerror="this.outerHTML='start.gg'">
-                           </a>`;
-                           
+        const cautionBadgeHtml = isCaution ? `<div class="caution-badge">${cautionText}</div>` : '';
+        const cautionClass = isCaution ? ' caution-card' : '';
+
+        const userSlug = String(player.disc || "").split('-')[0];
+        const startGgHtml = `<a href="https://start.gg/user/${encodeURIComponent(userSlug)}" target="_blank" rel="noopener noreferrer" class="startgg-link" title="start.gg Profile">
+          <img src="${STARTGG_ICON_URL}" alt="start.gg" class="startgg-icon" onerror="this.outerHTML='start.gg'">
+        </a>`;
+
         let supermajorHtml = '';
         if (player.playerId && player.mainChar !== "InvalidID") {
-            supermajorHtml = `<a href="https://www.supermajor.gg/ultimate/player/${encodeURIComponent(player.name)}?id=S${player.playerId}" target="_blank" class="supermajor-link" title="Supermajor Profile">
-                                <img src="${SUPERMAJOR_ICON_URL}" alt="Supermajor" class="supermajor-icon" onerror="this.outerHTML='Supermajor'">
-                              </a>`;
+          supermajorHtml = `<a href="https://www.supermajor.gg/ultimate/player/${encodeURIComponent(player.name)}?id=S${encodeURIComponent(player.playerId)}" target="_blank" rel="noopener noreferrer" class="supermajor-link" title="Supermajor Profile">
+            <img src="${SUPERMAJOR_ICON_URL}" alt="Supermajor" class="supermajor-icon" onerror="this.outerHTML='Supermajor'">
+          </a>`;
         } else {
-            supermajorHtml = `<span class="supermajor-link" title="Supermajorデータなし（無効なID）" style="opacity: 0.3; filter: grayscale(100%); cursor: not-allowed;">
-                                <img src="${SUPERMAJOR_ICON_URL}" alt="Supermajor" class="supermajor-icon">
-                              </span>`;
+          supermajorHtml = `<span class="supermajor-link" title="Supermajorデータなし" style="opacity: 0.3; filter: grayscale(100%); cursor: not-allowed;">
+            <img src="${SUPERMAJOR_ICON_URL}" alt="Supermajor" class="supermajor-icon">
+          </span>`;
         }
 
         let charIconsHtml = '';
-        if (player.mainChar && player.mainChar !== "Unknown" && player.mainChar !== "InvalidID") {
-            const mainUrl = getCharIconUrl(player.mainChar);
-            charIconsHtml += `<img src="${mainUrl}" class="char-icon" title="${player.mainChar}" alt="${player.mainChar}" onerror="this.style.display='none'">`;
-        }
-        if (player.subChar1) {
-            const sub1Url = getCharIconUrl(player.subChar1);
-            charIconsHtml += `<img src="${sub1Url}" class="char-icon" title="${player.subChar1}" alt="${player.subChar1}" onerror="this.style.display='none'">`;
-        }
-        if (player.subChar2) {
-            const sub2Url = getCharIconUrl(player.subChar2);
-            charIconsHtml += `<img src="${sub2Url}" class="char-icon" title="${player.subChar2}" alt="${player.subChar2}" onerror="this.style.display='none'">`;
-        }
-        
-        let charGroupDiv = '';
-        if (charIconsHtml !== '') {
-            charGroupDiv = `<div class="char-icon-group">${charIconsHtml}</div>`;
-        }
-        
-        let officialRankHtml = '';
-        if (player.officialRank) {
-            officialRankHtml = `<div class="official-rank-badge" title="公式ランキング実績">📊 ${player.officialRank}</div>`;
-        }
-
-        const rankDeltaHtml = buildRankChangeBadge(player.rankChange);
-        const countryFlagHtml = buildCountryFlagHtml(player.country, 'country-flag');
+        [player.mainChar, player.subChar1, player.subChar2].forEach(ch => {
+          const url = getCharIconUrl(ch);
+          if (url) {
+            const safeName = escapeHtml(ch);
+            charIconsHtml += `<img src="${url}" class="char-icon" title="${safeName}" alt="${safeName}" onerror="this.style.display='none'">`;
+          }
+        });
+        const charGroupDiv = charIconsHtml ? `<div class="char-icon-group">${charIconsHtml}</div>` : '';
+        const officialRankHtml = player.officialRank
+          ? `<div class="official-rank-badge" title="公式ランキング実績">📊 ${escapeHtml(player.officialRank)}</div>`
+          : '';
+        const rankChangeHtml = buildRankChangeBadge(player.rankChange, false);
+        const flagHtml = buildCountryFlagHtml(player.country, false);
 
         let displayScore = 0;
         if (player.score > 0 && maxScore > 0) {
-           const logScore = Math.log10(player.score + 1);
-           const logMax = Math.log10(maxScore + 1);
-           displayScore = (logScore / logMax) * 100;
+          displayScore = (Math.log10(player.score + 1) / Math.log10(maxScore + 1)) * 100;
         }
         const formattedScore = displayScore.toFixed(2);
+        const safeDisc = escapeHtml(player.disc);
 
         const card = document.createElement('div');
         card.className = 'player-card' + cautionClass;
-        card.setAttribute('onclick', 'toggleCard(this, event)');
-        
+        card.onclick = (e) => toggleCard(card, e);
         card.innerHTML = `
           ${cautionBadgeHtml}
           <div class="rank-row">
             <div class="rank-text">${getOrdinal(player.rank)}</div>
-            ${rankDeltaHtml}
+            ${rankChangeHtml}
           </div>
-          
           <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px; width: 100%;">
             <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1;">
               <div class="name-char-container scrollable-x">
-                ${countryFlagHtml}
-                <h2 class="name-text">${player.name}</h2>
+                ${flagHtml}
+                <h2 class="name-text">${escapeHtml(player.name)}</h2>
                 ${charGroupDiv}
               </div>
               <div class="scrollable-x">${officialRankHtml}</div>
             </div>
-            
             <div class="score-box" style="margin: 0; flex-shrink: 0;">
               <div class="score-label">Score</div>
               <div class="score-text">${formattedScore}</div>
             </div>
           </div>
-          
           <div class="links-row">
             ${startGgHtml}
             ${supermajorHtml}
-            <div class="disc-chip" data-disc="${String(player.disc).replace(/"/g, '&quot;')}" onclick="copyDisc(event, this)" title="クリックしてコピー">📄 ${player.disc}</div>
+            <div class="disc-chip" data-disc="${safeDisc}" onclick="copyDisc(event, this)" title="クリックしてコピー">📄 ${safeDisc}</div>
           </div>
           <div class="history-wrapper">
             <div class="history-grid">${historyHtml}</div>
@@ -843,7 +1427,7 @@
     }
 
     function renderPaginationControls() {
-      const totalPages = Math.ceil(allData.length / itemsPerPage);
+      const totalPages = Math.max(1, Math.ceil(allData.length / itemsPerPage));
       let html = `<button class="page-btn" onclick="changePageWithScroll(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>&lt; Prev</button>`;
       for (let i = 1; i <= totalPages; i++) {
         if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
@@ -857,265 +1441,155 @@
       document.getElementById('pagination-bottom').innerHTML = html;
     }
 
-    function changePage(newPage) { if (newPage >= 1 && newPage <= Math.ceil(allData.length / itemsPerPage)) { currentPage = newPage; renderPage(currentPage); } }
-    function changePageWithScroll(newPage) { changePage(newPage); window.scrollTo({ top: 0, behavior: 'smooth' }); }
-
-    fetch(GAS_URL + "?action=getRanking")
-      .then(res => res.json())
-      .then(data => {
-        if(data.error) throw new Error(data.error);
-        document.getElementById('loading').style.display = 'none';
-        allData = data;
-        
-        latestWspNum = Math.max(...allData.map(p => p.lastWspNum || 0));
-        
-        renderPage(1);
-      })
-      .catch(err => {
-        document.getElementById('loading').innerHTML = `<b style="color:#ff4b4b;">⚠️ データの取得に失敗しました</b><br>詳細: ${err.message}`;
-      });
-
-    let gId = null, gList = null;
-    let dragSrcEl = null;
-
-    function compareSeedPlayers(a, b) {
-      const aIsChamp = (a.lastPlacement === 1);
-      const bIsChamp = (b.lastPlacement === 1);
-      if (aIsChamp && !bIsChamp) return -1;
-      if (!aIsChamp && bIsChamp) return 1;
-      if (aIsChamp && bIsChamp) {
-        if (a.lastWspNum !== b.lastWspNum) return b.lastWspNum - a.lastWspNum;
+    function changePage(newPage) {
+      if (newPage >= 1 && newPage <= Math.ceil(allData.length / itemsPerPage)) {
+        currentPage = newPage;
+        renderPage(currentPage);
       }
-      if (b.score !== a.score) return b.score - a.score;
-      return String(a.rawTag || "").localeCompare(String(b.rawTag || ""));
     }
 
-    function handleDragStart(e) {
-      dragSrcEl = this;
-      e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', this.dataset.index);
-      setTimeout(() => { this.style.opacity = '0.5'; }, 0); 
+    function changePageWithScroll(newPage) {
+      changePage(newPage);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    function handleDragOver(e) { if (e.preventDefault) e.preventDefault(); e.dataTransfer.dropEffect = 'move'; return false; }
-    function handleDragEnter(e) { this.classList.add('drag-over'); }
-    function handleDragLeave(e) { this.classList.remove('drag-over'); }
-    function handleDrop(e) {
-      if (e.stopPropagation) e.stopPropagation();
-      this.classList.remove('drag-over');
-      dragSrcEl.style.opacity = '1';
 
-      const fromIndex = parseInt(e.dataTransfer.getData('text/plain'));
-      const toIndex = parseInt(this.dataset.index);
+    // =================================================================
+    // 🎛️ Station 自動待機（予約）モード ＆ ステータス監視
+    // =================================================================
+    function formatTimeHM(ts) {
+      if (!ts) return "";
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return "";
+      return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+    }
 
-      if (fromIndex !== toIndex && !isNaN(fromIndex) && !isNaN(toIndex)) {
-        const movedItem = gList.splice(fromIndex, 1)[0];
-        gList.splice(toIndex, 0, movedItem);
-        saveSeedOrder();
-        renderSeedList();
+    function stopStationStatusPolling() {
+      if (stationPollTimer) {
+        clearInterval(stationPollTimer);
+        stationPollTimer = null;
       }
-      return false;
-    }
-    function handleDragEnd(e) {
-      this.style.opacity = '1';
-      document.querySelectorAll('#seedListBody tr').forEach(row => { row.classList.remove('drag-over'); });
     }
 
-    function saveSeedOrder() {
-      if (!gId || !gList) return;
-      const order = gList.map(p => String(p.entrantId));
-      safeSetStorage(SEED_STORAGE_PREFIX + gId, JSON.stringify(order));
+    function startStationStatusPolling() {
+      stopStationStatusPolling();
+      if (!gId) return;
+      stationPollTimer = setInterval(() => {
+        if (!gId || document.getElementById('view-seeding').classList.contains('hidden')) {
+          stopStationStatusPolling();
+          return;
+        }
+        fetch(GAS_URL + "?action=getStationStatus&eventId=" + encodeURIComponent(gId))
+          .then(res => res.json())
+          .then(st => {
+            if (!st || st.error) return;
+            const bar = document.getElementById('stationStatusBar');
+            const prevStatus = bar ? (bar.dataset.status || "") : "";
+            renderStationWatchStatus(st);
+            if (prevStatus === "watching" && st.status === "completed") {
+              showToast(`✅ Stationの自動割り振りが完了しました！（${st.assignedCount || 0}試合）`);
+              stopStationStatusPolling();
+            } else if (st.status !== "watching") {
+              stopStationStatusPolling();
+            }
+          })
+          .catch(() => {});
+      }, 20000);
+    }
+
+    function renderStationWatchStatus(st) {
+      const toggle = document.getElementById('stationToggle');
+      const bar = document.getElementById('stationStatusBar');
+      if (!toggle || !bar) return;
+
+      const status = st?.status || "off";
+      bar.className = "station-status-bar";
+      bar.dataset.status = status;
+
+      if (status === "watching") {
+        toggle.checked = true;
+        bar.classList.add("watching");
+        const expText = st.expiresAt ? `（〜${formatTimeHM(st.expiresAt)}まで自動監視）` : "";
+        const reason = st.lastMessage
+          ? `<span class="station-status-sub">現在の状態: ${escapeHtml(st.lastMessage)} ／ ブラウザを閉じても自動で割り振られます</span>`
+          : `<span class="station-status-sub">ブラウザを閉じてもGASが1分おきに監視し、自動で割り振ります</span>`;
+        bar.innerHTML = `<span class="pulse-dot"></span>予約中：Public ＆ In Progress になり次第、1分以内に自動で割り振ります ${expText}${reason}`;
+        startStationStatusPolling();
+      } else if (status === "completed") {
+        toggle.checked = true;
+        bar.classList.add("completed");
+        const doneTime = st.completedAt ? `（${formatTimeHM(st.completedAt)} 完了）` : "";
+        const detailLine = (Array.isArray(st.details) && st.details.length > 0)
+          ? `<span class="station-status-sub">${escapeHtml(st.details.join(" / "))}</span>`
+          : (st.lastMessage ? `<span class="station-status-sub">${escapeHtml(st.lastMessage)}</span>` : "");
+        bar.innerHTML = `✅ 自動割り振り完了 ${doneTime}${detailLine}`;
+        stopStationStatusPolling();
+      } else if (status === "expired") {
+        toggle.checked = false;
+        bar.classList.add("expired");
+        bar.innerHTML = `⌛ 6時間経過したため自動待機を終了しました（トグルONで再予約できます）`;
+        stopStationStatusPolling();
+      } else {
+        toggle.checked = false;
+        bar.innerHTML = "";
+        stopStationStatusPolling();
+      }
+    }
+
+    function toggleStationSwitch() {
+      const toggle = document.getElementById('stationToggle');
+      if (!gId) {
+        toggle.checked = false;
+        showToast("先にシード作成を実行してください。");
+        return;
+      }
+
+      const wantEnable = toggle.checked;
+      toggle.disabled = true;
+      const bar = document.getElementById('stationStatusBar');
+      bar.className = "station-status-bar watching";
+      bar.innerHTML = wantEnable ? "⏳ 自動待機モードを確認・登録中..." : "⏳ 予約を解除中...";
 
       fetch(GAS_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain" },
-        body: JSON.stringify({ action: "saveSeedOrder", eventId: gId, order: order })
-      }).catch(() => {});
-    }
-
-    async function resetSeedOrderToScore() {
-      if (!gId || !gList) return;
-      const ok = await showConfirm("手動で並び替えた順序をリセットし、純粋なスコア順に戻しますか？");
-      if (!ok) return;
-      safeRemoveStorage(SEED_STORAGE_PREFIX + gId);
-      safeRemoveStorage("wsp_seed_order_" + gId);
-      gList.sort(compareSeedPlayers);
-      saveSeedOrder();
-      renderSeedList();
-      showToast("純粋なスコア順にリセットしました");
-    }
-
-    function applySavedSeedOrder(serverSavedOrder) {
-      if (!gId || !gList) return;
-
-      safeRemoveStorage("wsp_seed_order_" + gId);
-
-      let order = null;
-      if (Array.isArray(serverSavedOrder) && serverSavedOrder.length > 0) {
-        order = serverSavedOrder.map(id => String(id));
-      } else {
-        const localSaved = safeGetStorage(SEED_STORAGE_PREFIX + gId);
-        if (localSaved) {
-          try {
-            order = JSON.parse(localSaved).map(id => String(id));
-          } catch (e) {}
+        body: JSON.stringify({
+          action: "setAutoStation",
+          eventId: gId,
+          enabled: wantEnable,
+          eventName: gEventName
+        })
+      })
+      .then(res => res.json())
+      .then(res => {
+        toggle.disabled = false;
+        if (res.error) {
+          toggle.checked = !wantEnable;
+          renderStationWatchStatus({ status: "off" });
+          showToast("エラー: " + res.error);
+          return;
         }
-      }
-
-      const defaultSorted = [...gList].sort(compareSeedPlayers);
-
-      if (!order || order.length === 0) {
-        gList = defaultSorted;
-        saveSeedOrder();
-        return;
-      }
-
-      const uniqueSaved = [...new Set(order)];
-      const savedSet = new Set(uniqueSaved);
-      const playerMap = {};
-      defaultSorted.forEach(p => {
-        playerMap[String(p.entrantId)] = p;
+        renderStationWatchStatus(res);
+        if (res.status === "completed") {
+          showToast(`✅ ${res.lastMessage || "Stationの割り振りが完了しました！"}`);
+        } else if (res.status === "watching") {
+          showToast("⏳ 自動割り振りを予約しました！Public＆In Progress後に自動実行されます");
+        } else {
+          showToast("🛑 Station自動待機（予約）を解除しました");
+        }
+      })
+      .catch(err => {
+        toggle.disabled = false;
+        toggle.checked = !wantEnable;
+        showToast("通信エラー: " + err.message);
       });
-
-      const result = [];
-      uniqueSaved.forEach(id => {
-        if (playerMap[id]) {
-          result.push(playerMap[id]);
-        }
-      });
-
-      if (result.length === 0) {
-        gList = defaultSorted;
-        saveSeedOrder();
-        return;
-      }
-
-      const newPlayers = defaultSorted.filter(p => !savedSet.has(String(p.entrantId)));
-
-      newPlayers.forEach(newP => {
-        const n = result.length;
-        const dp = new Array(n).fill(1);
-        const parent = new Array(n).fill(-1);
-
-        for (let i = 0; i < n; i++) {
-          for (let j = 0; j < i; j++) {
-            if (compareSeedPlayers(result[j], result[i]) <= 0 && dp[j] + 1 > dp[i]) {
-              dp[i] = dp[j] + 1;
-              parent[i] = j;
-            }
-          }
-        }
-
-        let maxLen = 0;
-        let idx = -1;
-        for (let i = 0; i < n; i++) {
-          if (dp[i] > maxLen) {
-            maxLen = dp[i];
-            idx = i;
-          }
-        }
-
-        const backbone = new Set();
-        while (idx !== -1) {
-          backbone.add(idx);
-          idx = parent[idx];
-        }
-
-        let insertIdx = n;
-        for (let i = 0; i < n; i++) {
-          if (backbone.has(i)) {
-            if (compareSeedPlayers(newP, result[i]) < 0) {
-              insertIdx = i;
-              break;
-            }
-          }
-        }
-        result.splice(insertIdx, 0, newP);
-      });
-
-      gList = result;
-      saveSeedOrder();
-    }
-
-    function renderSeedList() {
-      const tb = document.getElementById("seedListBody");
-      tb.innerHTML = "";
-      
-      const maxScore = allData.length > 0 ? allData[0].score : 1;
-
-      gList.forEach((p, i) => {
-        let badge = p.lastPlacement === 1 ? `<span class="champ-badge">👑 #${p.lastWspNum}優勝</span>` : "";
-        
-        let playerNameHtml = p.rawTag;
-        
-        let isCaution = false;
-        if (p.disc && p.disc !== "なし") {
-          const prPlayer = allData.find(d => d.disc.toLowerCase() === p.disc.toLowerCase());
-          if (prPlayer && prPlayer.history && prPlayer.history.length > 0) {
-            const lastWsp = parseInt(prPlayer.history[0].wsp, 10);
-            if (!isNaN(lastWsp) && (latestWspNum - lastWsp >= 25)) {
-              isCaution = prPlayer.history.slice(0, 3).some(h => h.placement && h.entrants && h.placement <= h.entrants / 2);
-            }
-          }
-          const userSlug = p.disc.split('-')[0];
-          playerNameHtml = `<a href="https://www.start.gg/user/${userSlug}" target="_blank" class="player-link" draggable="false">${p.rawTag}</a>`;
-        }
-        let cautionBadge = isCaution ? `<span style="font-size:0.75rem; background:#facc15; color:#05071D; padding:2px 6px; border-radius:12px; margin-left:6px; font-weight:bold; display:inline-flex; align-items:center;">${CAUTION_IMG}<span style="margin-left:2px;">Caution</span></span>` : "";
-
-        let officialRankBadge = p.officialRank ? `<span class="seed-rank-badge" title="公式ランキング">📊 ${p.officialRank}</span>` : "";
-
-        let historyText = "-";
-        if (p.disc && p.disc !== "なし") {
-          const prPlayer = allData.find(d => d.disc.toLowerCase() === p.disc.toLowerCase());
-          if (prPlayer && prPlayer.history) {
-            const results = prPlayer.history
-              .filter(h => h.wsp && h.placement)
-              .slice(0, 3) 
-              .map(h => `#${h.wsp}(${getOrdinal(h.placement)}/${h.entrants})`)
-              .join(", ");
-            if (results) historyText = results;
-          }
-        }
-
-        let formattedScore = "-";
-        if (p.score !== -1) {
-            if (p.score > 0 && maxScore > 0) {
-                formattedScore = ((Math.log10(p.score + 1) / Math.log10(maxScore + 1)) * 100).toFixed(2);
-            } else {
-                formattedScore = "0.00";
-            }
-        }
-
-        const tr = document.createElement('tr');
-        tr.className = 'draggable-row';
-        tr.setAttribute('draggable', 'true');
-        tr.dataset.index = i;
-        
-        tr.addEventListener('dragstart', handleDragStart);
-        tr.addEventListener('dragover', handleDragOver);
-        tr.addEventListener('dragenter', handleDragEnter);
-        tr.addEventListener('dragleave', handleDragLeave);
-        tr.addEventListener('drop', handleDrop);
-        tr.addEventListener('dragend', handleDragEnd);
-
-        tr.innerHTML = `
-          <td style="text-align:center;">${i+1}</td>
-          <td style="display:flex; align-items:center; flex-wrap:wrap; gap:4px; padding:12px 8px;">${playerNameHtml} ${badge} ${officialRankBadge} ${cautionBadge}</td>
-          <td style="font-size: 0.85rem; color: var(--text-muted); padding-right: 15px;">${historyText}</td>
-          <td style="text-align:right; font-weight:bold;">${formattedScore}</td>
-        `;
-        tb.appendChild(tr);
-      });
-    }
-
-    function toggleStationSwitch() {
-      const isChecked = document.getElementById('stationToggle').checked;
-      const assignBtn = document.getElementById('stationAssignBtn');
-      assignBtn.disabled = !isChecked;
     }
 
     async function executeStationAssignment() {
-      if (!gId) { showToast("イベントIDが取得できていません。先にシード作成を実行してください。"); return; }
-      const ok = await showConfirm("Losers Top 8〜16 の試合に対し、指定されたステーション番号（Top16/12: 3,6,4,5 / Top8: 3,4）の優先ルールで割り振りを実行します。よろしいですか？");
+      if (!gId) {
+        showToast("イベントIDが取得できていません。先にシード作成を実行してください。");
+        return;
+      }
+      const ok = await showConfirm("Losers Top 8〜16 の試合に対し、今すぐStation割り振りを実行します。よろしいですか？\n（未開始・非公開の場合は左のスイッチをONにして事前予約できます）");
       if (!ok) return;
 
       const assignBtn = document.getElementById('stationAssignBtn');
@@ -1125,73 +1599,255 @@
       fetch(GAS_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain" },
-        body: JSON.stringify({ action: "assignStations", eventId: gId })
+        body: JSON.stringify({ action: "assignStations", eventId: gId, eventName: gEventName })
       })
       .then(res => res.json())
       .then(res => {
         assignBtn.disabled = false;
-        assignBtn.innerText = "⚡ Stationを今すぐ割り振る";
+        assignBtn.innerText = "⚡ 今すぐ割り振る";
         if (res.error) {
           showToast("エラー: " + res.error);
         } else {
           const detailText = (Array.isArray(res.details) && res.details.length > 0)
             ? `（${res.details.join(" / ")}）`
             : "";
-          showToast(`✅ ${res.assignedCount || 0} 試合にStationを割り振りました！${detailText}`);
+          const msg = res.alreadyDone
+            ? `✅ ${res.message}`
+            : `✅ ${res.assignedCount || 0} 試合にStationを割り振りました！${detailText}`;
+          showToast(msg);
+          renderStationWatchStatus({
+            status: "completed",
+            completedAt: Date.now(),
+            assignedCount: res.assignedCount || 0,
+            details: res.details || [],
+            lastMessage: res.message || `${res.assignedCount || 0}試合にStationを割り振りました`
+          });
         }
       })
       .catch(err => {
         assignBtn.disabled = false;
-        assignBtn.innerText = "⚡ Stationを今すぐ割り振る";
+        assignBtn.innerText = "⚡ 今すぐ割り振る";
         showToast("通信エラー: " + err.message);
       });
     }
 
+    // =================================================================
+    // 🔢 シード生成・手動並び替え・start.gg反映
+    // =================================================================
     function genSeed() {
+      stopStationStatusPolling();
+      let slug = document.getElementById("tSlug").value.trim().toLowerCase();
+      if (!slug) {
+        showToast("大会番号またはスラッグを入力してください");
+        return;
+      }
+      if (slug === "test") slug = "weekly-smash-party-test";
+
       document.getElementById("seed-loading").style.display = "block";
       document.getElementById("resultArea").style.display = "none";
-      
-      let slug = document.getElementById("tSlug").value.trim().toLowerCase();
-      if (slug === "test") {
-        slug = "weekly-smash-party-test"; 
-      }
-      
+
       fetch(GAS_URL + "?action=generateSeed&slug=" + encodeURIComponent(slug))
         .then(res => res.json())
         .then(res => {
           document.getElementById("seed-loading").style.display = "none";
-          if (res.error) { showToast(res.error); return; }
-          
-          gId = res.eventId; 
-          gList = res.list;
-          document.getElementById("eventName").innerText = res.eventName + " (" + res.entrantsCount + "人)";
-          
-          applySavedSeedOrder(res.savedOrder);
+          if (res.error) {
+            showToast(res.error);
+            return;
+          }
+
+          gId = res.eventId;
+          gList = Array.isArray(res.list) ? res.list.slice() : [];
+          gDefaultList = gList.slice().sort((a, b) => {
+            const aChamp = a.lastPlacement === 1;
+            const bChamp = b.lastPlacement === 1;
+            if (aChamp && !bChamp) return -1;
+            if (!aChamp && bChamp) return 1;
+            if (aChamp && bChamp && a.lastWspNum !== b.lastWspNum) return b.lastWspNum - a.lastWspNum;
+            if (b.score !== a.score) return b.score - a.score;
+            return String(a.rawTag || "").localeCompare(String(b.rawTag || ""));
+          });
+          gEventName = res.eventName || "";
+
+          document.getElementById("eventName").innerText = `${gEventName} (${res.entrantsCount}人)`;
           renderSeedList();
-          
+          renderStationWatchStatus(res.stationWatch || { status: "off" });
+
           document.getElementById("resultArea").style.display = "block";
-        }).catch(err => {
+        })
+        .catch(err => {
           document.getElementById("seed-loading").style.display = "none";
           showToast("エラーが発生しました: " + err.message);
         });
     }
 
-    async function executeSeeding() {
-      const ok = await showConfirm("start.ggのシード順位を強制的に上書きします。よろしいですか？");
-      if (!ok) return;
-      
+    function persistSeedOrderToServer() {
+      if (!gId || !Array.isArray(gList)) return;
+      const order = gList.map(p => String(p.entrantId));
       fetch(GAS_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain" },
-        body: JSON.stringify({ action: "updateSeed", eventId: gId, seedingList: gList })
+        body: JSON.stringify({ action: "saveSeedOrder", eventId: gId, order: order })
+      }).catch(() => {});
+    }
+
+    async function resetManualSeedOrder() {
+      if (!gId || !gDefaultList.length) return;
+      const ok = await showConfirm("手動で並び替えたシード順をリセットし、純粋なスコア順に戻しますか？");
+      if (!ok) return;
+
+      gList = gDefaultList.slice();
+      renderSeedList();
+      fetch(GAS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ action: "saveSeedOrder", eventId: gId, order: [] })
+      })
+      .then(() => showToast("🔄 シード順をスコア順にリセットしました"))
+      .catch(() => showToast("🔄 ローカル表示をリセットしました"));
+    }
+
+    function renderSeedList() {
+      const tb = document.getElementById("seedListBody");
+      tb.innerHTML = "";
+      const maxScore = allData.length > 0 ? allData[0].score : 1;
+
+      gList.forEach((p, i) => {
+        const badge = p.lastPlacement === 1
+          ? `<span class="champ-badge">👑 #${escapeHtml(p.lastWspNum)}優勝</span>`
+          : "";
+
+        let playerNameHtml = escapeHtml(p.rawTag || p.name);
+        let isCaution = false;
+        let historyText = "-";
+
+        if (p.disc && p.disc !== "なし") {
+          const prPlayer = allData.find(d => d.disc.toLowerCase() === p.disc.toLowerCase());
+          if (prPlayer && prPlayer.history && prPlayer.history.length > 0) {
+            const lastWsp = parseInt(prPlayer.history[0].wsp, 10);
+            if (!isNaN(lastWsp) && (latestWspNum - lastWsp >= 25)) {
+              isCaution = prPlayer.history.slice(0, 3).some(h => h.placement && h.entrants && h.placement <= h.entrants / 2);
+            }
+            const results = prPlayer.history
+              .filter(h => h.wsp && h.placement)
+              .slice(0, 3)
+              .map(h => `#${h.wsp}(${getOrdinal(h.placement)}/${h.entrants})`)
+              .join(", ");
+            if (results) historyText = results;
+          }
+          const userSlug = String(p.disc).split('-')[0];
+          playerNameHtml = `<a href="https://start.gg/user/${encodeURIComponent(userSlug)}" target="_blank" rel="noopener noreferrer" class="player-link">${escapeHtml(p.rawTag || p.name)}</a>`;
+        }
+
+        const cautionBadge = isCaution
+          ? `<span style="font-size:0.75rem; background:#facc15; color:#05071D; padding:2px 6px; border-radius:12px; margin-left:4px; font-weight:bold; display:inline-flex; align-items:center;">${CAUTION_IMG}<span style="margin-left:2px;">Caution</span></span>`
+          : "";
+        const officialRankBadge = p.officialRank
+          ? `<span class="seed-rank-badge" title="公式ランキング">📊 ${escapeHtml(p.officialRank)}</span>`
+          : "";
+
+        let formattedScore = "-";
+        if (p.score !== -1 && p.score !== undefined && p.score !== null) {
+          formattedScore = (p.score > 0 && maxScore > 0)
+            ? ((Math.log10(p.score + 1) / Math.log10(maxScore + 1)) * 100).toFixed(2)
+            : "0.00";
+        }
+
+        const tr = document.createElement('tr');
+        tr.className = 'seed-row';
+        tr.draggable = true;
+        tr.dataset.idx = String(i);
+
+        tr.addEventListener('dragstart', (e) => {
+          dragSrcIndex = i;
+          tr.classList.add('dragging');
+          e.dataTransfer.effectAllowed = 'move';
+        });
+        tr.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          tr.classList.add('drag-over');
+        });
+        tr.addEventListener('dragleave', () => {
+          tr.classList.remove('drag-over');
+        });
+        tr.addEventListener('drop', (e) => {
+          e.preventDefault();
+          tr.classList.remove('drag-over');
+          const targetIdx = i;
+          if (dragSrcIndex !== null && dragSrcIndex !== targetIdx) {
+            const moved = gList.splice(dragSrcIndex, 1)[0];
+            gList.splice(targetIdx, 0, moved);
+            renderSeedList();
+            persistSeedOrderToServer();
+          }
+        });
+        tr.addEventListener('dragend', () => {
+          tr.classList.remove('dragging');
+          dragSrcIndex = null;
+        });
+
+        tr.innerHTML = `
+          <td style="text-align:center; font-weight:bold;">${i + 1}</td>
+          <td style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">${playerNameHtml}${badge}${officialRankBadge}${cautionBadge}</td>
+          <td style="font-size: 0.85rem; color: var(--text-muted); padding-right: 12px;">${escapeHtml(historyText)}</td>
+          <td style="text-align:right; font-weight:bold;">${formattedScore}</td>
+        `;
+        tb.appendChild(tr);
+      });
+    }
+
+    async function pushSeedingToStartGG() {
+      if (!gId || !gList.length) {
+        showToast("先にシード作成を実行してください。");
+        return;
+      }
+      const ok = await showConfirm(`現在の並び順（全${gList.length}人）を start.gg のブラケットに反映します。よろしいですか？`);
+      if (!ok) return;
+
+      const btn = document.getElementById('pushSeedBtn');
+      btn.disabled = true;
+      btn.innerText = "⏳ start.ggへ反映中...";
+
+      fetch(GAS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({
+          action: "updateSeed",
+          eventId: gId,
+          seedingList: gList.map(p => ({ entrantId: p.entrantId }))
+        })
       })
       .then(res => res.json())
       .then(res => {
-        if (res.error) showToast("エラー: " + res.error);
-        else showToast("✅ start.gg へのシード反映が完了しました！");
+        btn.disabled = false;
+        btn.innerText = "🚀 start.ggへシードを自動反映する";
+        if (res.error) {
+          showToast("反映エラー: " + res.error);
+        } else {
+          showToast("✅ start.ggへのシード反映が完了しました！");
+        }
       })
-      .catch(err => showToast("通信エラー: " + err.message));
+      .catch(err => {
+        btn.disabled = false;
+        btn.innerText = "🚀 start.ggへシードを自動反映する";
+        showToast("通信エラー: " + err.message);
+      });
     }
+
+    // 初回ランキングデータ取得
+    fetch(GAS_URL + "?action=getRanking")
+      .then(res => res.json())
+      .then(data => {
+        if (data && data.error) throw new Error(data.error);
+        document.getElementById('loading').style.display = 'none';
+        allData = Array.isArray(data) ? data : [];
+        latestWspNum = allData.length > 0 ? Math.max(...allData.map(p => p.lastWspNum || 0)) : 0;
+        renderPage(1);
+      })
+      .catch(err => {
+        document.getElementById('loading').innerHTML =
+          `<b style="color:#ff4b4b;">⚠️ データの取得に失敗しました</b><br>詳細: ${escapeHtml(err.message)}`;
+      });
   </script>
 </body>
 </html>
