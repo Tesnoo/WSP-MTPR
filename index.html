@@ -1362,7 +1362,7 @@
         シーディング画面は運営スタッフ専用です。start.gg アカウントでログインして権限を確認します。
       </p>
       <div id="oauthConditionBox" class="oauth-condition-box">
-        入場条件：MTPR最新回の大会ページで <strong>Manager 権限以上</strong>（Owner / Admin / Manager）を保持していること
+        最新回の大会ページで <strong>Manager権限以上</strong>（Admin / Manager）を保持している必要があります。
       </div>
       <div id="oauthErrorBox" class="oauth-error-box hidden"></div>
       <div id="oauthLoadingBox" class="oauth-loading-box hidden">⏳ start.gg の権限を確認しています...</div>
@@ -1799,7 +1799,7 @@
         oauthConfigCache = cfg;
         const condBox = document.getElementById('oauthConditionBox');
         if (condBox && cfg.latestWspNum) {
-          condBox.innerHTML = `入場条件：MTPR最新回（<strong>#${escapeHtml(cfg.latestWspNum)}</strong>）の大会ページで <strong>Manager 権限以上</strong>（Owner / Admin / Manager）を保持していること`;
+          condBox.innerHTML = `最新回（<strong>#${escapeHtml(cfg.latestWspNum)}</strong>）の大会ページで <strong>Manager権限以上</strong>（Admin / Manager）を保持している必要があります`;
         }
       }
       return cfg;
