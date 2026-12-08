@@ -6,6 +6,11 @@
   <title>WSP-Main Tournament Power Ranking</title>
   <link rel="icon" href="sumapa_newlogo.png">
 
+  <!-- フォント統一: Noto Sans CJK JP (Web版 Noto Sans JP) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+
   <!-- テーマの初期適用（チラつき防止＆iframe保護） -->
   <script>
     (function() {
@@ -77,10 +82,14 @@
     body {
       background-color: var(--bg-main);
       color: var(--text-main);
-      font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+      font-family: 'Noto Sans CJK JP', 'Noto Sans JP', sans-serif;
       margin: 0;
       padding: 36px 20px 60px 20px;
       transition: background-color 0.3s, color 0.3s;
+    }
+
+    input, button, select, textarea {
+      font-family: inherit;
     }
 
     .hidden { display: none !important; }
