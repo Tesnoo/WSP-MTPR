@@ -1430,7 +1430,10 @@
         if (p.history && p.history.length > 0) {
           const lastWsp = parseInt(p.history[0].wsp, 10);
           if (!isNaN(lastWsp) && (latestWspNum - lastWsp >= 25)) {
-            isCaution = p.history.slice(0, 3).some(h => h.placement && h.entrants && h.placement <= h.entrants / 2);
+            isCaution = p.history.slice(0, 3).some(h => {
+              const pl = (h.calcPlacement != null) ? h.calcPlacement : h.placement;
+              return pl && h.entrants && pl <= h.entrants / 2;
+            });
           }
         }
         const cautionIcon = isCaution
@@ -1525,7 +1528,10 @@
           const lastEvent = player.history[0];
           const lastWsp = parseInt(lastEvent.wsp, 10);
           if (!isNaN(lastWsp) && (latestWspNum - lastWsp >= 25)) {
-            const hasGoodResult = player.history.slice(0, 3).some(h => h.placement && h.entrants && (h.placement <= h.entrants / 2));
+            const hasGoodResult = player.history.slice(0, 3).some(h => {
+              const pl = (h.calcPlacement != null) ? h.calcPlacement : h.placement;
+              return pl && h.entrants && (pl <= h.entrants / 2);
+            });
             if (hasGoodResult) {
               isCaution = true;
               cautionText = `${CAUTION_IMG} 最終出場: #${escapeHtml(lastEvent.wsp)} (${escapeHtml(lastEvent.dateStr || "")})`;
@@ -1953,7 +1959,7 @@
 
     // 新・警告文判定ロジック
     // 条件：初期シードが参加人数の半分以下（initialSeed > total / 2）かつ、以下のいずれか1つ以上に該当
-    //   ① 過去のスマパで参加人数に対して半数以上の順位を取ったことがある
+    //   ① 過去のスマパで参加人数に対して半数以上の順位を取ったことがある（DQ勝ち補正後順位で判定）
     //   ② ランキング保持者（officialRank あり）
     //   ③ 初出場（過去出場歴なし）
     function getSeedWarningItems(p, prPlayer, totalEntrants) {
@@ -1964,13 +1970,18 @@
       const items = [];
 
       // ① 過去のスマパで参加人数に対して半数以上の順位を取ったことがある
+      // ※ GAS側で全大会のDQ補正後順位を用いて判定済みの場合は、表示用順位で上書きしない
       let hasTopHalf = Boolean(p.hasTopHalfHistory);
       let topHalfNote = p.bestTopHalfNote || "";
-      if (!hasTopHalf && prPlayer && Array.isArray(prPlayer.history)) {
-        const hit = prPlayer.history.find(h => h.placement && h.entrants && h.placement <= h.entrants / 2);
+      if (p.hasTopHalfHistory === undefined && prPlayer && Array.isArray(prPlayer.history)) {
+        const hit = prPlayer.history.find(h => {
+          const pl = (h.calcPlacement != null) ? h.calcPlacement : h.placement;
+          return pl && h.entrants && pl <= h.entrants / 2;
+        });
         if (hit) {
+          const pl = (hit.calcPlacement != null) ? hit.calcPlacement : hit.placement;
           hasTopHalf = true;
-          topHalfNote = `#${hit.wsp} (${hit.placement}/${hit.entrants})`;
+          topHalfNote = `#${hit.wsp} (${pl}/${hit.entrants})`;
         }
       }
       if (hasTopHalf) {
