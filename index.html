@@ -1519,6 +1519,102 @@
       "ms", "pn", "sh", "tc", "vg"
     ]);
 
+    // ファイター名 ➔ スマブラSP内部ファイル名（chara_2_{code}_{00〜07}.png）対応表
+    // ※ 複数候補があるキャラ（ホムヒカ / ポケトレ / アイクラ）は先頭から順に自動フォールバック
+    const FIGHTER_INTERNAL_CODES = {
+      "Banjo-Kazooie": ["buddy"],
+      "Banjo & Kazooie": ["buddy"],
+      "Bayonetta": ["bayonetta"],
+      "Bowser": ["koopa"],
+      "Bowser Jr.": ["koopajr"],
+      "Byleth": ["master"],
+      "Captain Falcon": ["captain"],
+      "Chrom": ["chrom"],
+      "Cloud": ["cloud"],
+      "Corrin": ["kamui"],
+      "Daisy": ["daisy"],
+      "Dark Pit": ["pitb"],
+      "Dark Samus": ["samusd"],
+      "Diddy Kong": ["diddy"],
+      "Donkey Kong": ["donkey"],
+      "Dr. Mario": ["mariod"],
+      "Duck Hunt": ["duckhunt"],
+      "Falco": ["falco"],
+      "Fox": ["fox"],
+      "Ganondorf": ["ganon"],
+      "Greninja": ["gekkouga"],
+      "Hero": ["brave"],
+      "Ice Climbers": ["ice_climber", "popo"],
+      "Ike": ["ike"],
+      "Incineroar": ["gaogaen"],
+      "Inkling": ["inkling"],
+      "Isabelle": ["shizue"],
+      "Jigglypuff": ["purin"],
+      "Joker": ["jack"],
+      "Kazuya": ["demon"],
+      "Ken": ["ken"],
+      "King Dedede": ["dedede"],
+      "King K. Rool": ["krool"],
+      "Kirby": ["kirby"],
+      "Link": ["link"],
+      "Little Mac": ["littlemac"],
+      "Lucario": ["lucario"],
+      "Lucas": ["lucas"],
+      "Lucina": ["lucina"],
+      "Luigi": ["luigi"],
+      "Mario": ["mario"],
+      "Marth": ["marth"],
+      "Mega Man": ["rockman"],
+      "Meta Knight": ["metaknight"],
+      "Mewtwo": ["mewtwo"],
+      "Mii Brawler": ["miifighter"],
+      "Mii Gunner": ["miigunner"],
+      "Mii Swordfighter": ["miiswordsman"],
+      "Min Min": ["tantan"],
+      "Mr. Game & Watch": ["gamewatch"],
+      "Ness": ["ness"],
+      "Olimar": ["pikmin"],
+      "Pac-Man": ["pacman"],
+      "Palutena": ["palutena"],
+      "Peach": ["peach"],
+      "Pichu": ["pichu"],
+      "Pikachu": ["pikachu"],
+      "Piranha Plant": ["packun"],
+      "Pit": ["pit"],
+      "Pokemon Trainer": ["ptrainer", "pzenigame", "plizardon", "pfushigisou"],
+      "Pokémon Trainer": ["ptrainer", "pzenigame", "plizardon", "pfushigisou"],
+      "Pyra & Mythra": ["element", "eflame", "elight"],
+      "Pyra and Mythra": ["element", "eflame", "elight"],
+      "R.O.B.": ["robot"],
+      "Richter": ["richter"],
+      "Ridley": ["ridley"],
+      "Robin": ["reflet"],
+      "Rosalina": ["rosetta"],
+      "Rosalina & Luma": ["rosetta"],
+      "Roy": ["roy"],
+      "Ryu": ["ryu"],
+      "Samus": ["samus"],
+      "Sephiroth": ["edge"],
+      "Sheik": ["sheik"],
+      "Shulk": ["shulk"],
+      "Simon": ["simon"],
+      "Simon Belmont": ["simon"],
+      "Snake": ["snake"],
+      "Sonic": ["sonic"],
+      "Sora": ["trail"],
+      "Steve": ["pickel"],
+      "Terry": ["dolly"],
+      "Toon Link": ["toonlink"],
+      "Villager": ["murabito"],
+      "Wario": ["wario"],
+      "Wii Fit Trainer": ["wiifit"],
+      "Wolf": ["wolf"],
+      "Yoshi": ["yoshi"],
+      "Young Link": ["younglink"],
+      "Zelda": ["zelda"],
+      "Zero Suit Samus": ["szerosuit"]
+    };
+
     let allData = [];
     let currentPage = 1;
     const itemsPerPage = 50;
@@ -1693,10 +1789,8 @@
     }
 
     function getCharIconUrl(charName) {
-      const parsed = parseFighterSpec(charName);
-      if (!parsed) return null;
-      const folderName = getFighterFolderName(parsed.name);
-      return `./fighters/${encodeURIComponent(folderName)}/${parsed.color}.png`;
+      const candidates = getCharIconCandidates(charName);
+      return candidates.length > 0 ? candidates[0] : null;
     }
 
     // "★Cloud:3" や "Cloud" を { name: "Cloud", color: 3 } へ分解（0〜7以外は0扱い）
@@ -1725,22 +1819,43 @@
       return String(charName || "").trim().replace(/\.+$/, "");
     }
 
-    // 指定カラー ➔ 0.png（デフォルト）➔ 旧 キャラ名.png の順でフォールバック候補を生成
+    // 優先順:
+    // ① fighters/chara_2_{内部名}_{00〜07}.png（Stock Icons.zip そのまま直置き）
+    // ② fighters/chara_2_{内部名}_00.png（Mii等で指定カラーが無い場合）
+    // ③ fighters/{キャラ名}/{color}.png ➔ 0.png（フォルダ形式との互換）
+    // ④ fighters/{キャラ名}.png（既存の単色アイコンとの互換）
     function getCharIconCandidates(raw) {
       const parsed = parseFighterSpec(raw);
       if (!parsed) return [];
+
+      const list = [];
+      const pushUnique = (url) => {
+        if (url && !list.includes(url)) list.push(url);
+      };
+
+      const padColor = String(parsed.color).padStart(2, "0");
+      const internalCodes = FIGHTER_INTERNAL_CODES[parsed.name] || [];
+
+      internalCodes.forEach(code => {
+        pushUnique(`./fighters/chara_2_${code}_${padColor}.png`);
+      });
+      if (parsed.color !== 0) {
+        internalCodes.forEach(code => {
+          pushUnique(`./fighters/chara_2_${code}_00.png`);
+        });
+      }
 
       const folderName = getFighterFolderName(parsed.name);
       const encFolder = encodeURIComponent(folderName);
       const encName = encodeURIComponent(parsed.name);
 
-      const list = [`./fighters/${encFolder}/${parsed.color}.png`];
+      pushUnique(`./fighters/${encFolder}/${parsed.color}.png`);
       if (parsed.color !== 0) {
-        list.push(`./fighters/${encFolder}/0.png`);
+        pushUnique(`./fighters/${encFolder}/0.png`);
       }
-      list.push(`./fighters/${encName}.png`);
+      pushUnique(`./fighters/${encName}.png`);
       if (encFolder !== encName) {
-        list.push(`./fighters/${encFolder}.png`);
+        pushUnique(`./fighters/${encFolder}.png`);
       }
       return list;
     }
