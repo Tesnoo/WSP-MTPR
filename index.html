@@ -1693,12 +1693,85 @@
     }
 
     function getCharIconUrl(charName) {
-      if (!charName || charName === "Unknown" || charName === "Random Character" || charName === "NoData" || charName === "InvalidID") {
+      const parsed = parseFighterSpec(charName);
+      if (!parsed) return null;
+      const folderName = getFighterFolderName(parsed.name);
+      return `./fighters/${encodeURIComponent(folderName)}/${parsed.color}.png`;
+    }
+
+    // "★Cloud:3" や "Cloud" を { name: "Cloud", color: 3 } へ分解（0〜7以外は0扱い）
+    function parseFighterSpec(raw) {
+      if (!raw) return null;
+      const cleaned = String(raw).replace(/★/g, "").trim();
+      if (!cleaned) return null;
+
+      let name = cleaned;
+      let color = 0;
+      const match = cleaned.match(/^(.*):([0-7])$/);
+      if (match) {
+        name = match[1].trim();
+        color = parseInt(match[2], 10);
+      }
+
+      if (!name || name === "Unknown" || name === "Random Character" || name === "NoData" || name === "InvalidID") {
         return null;
       }
-      let formattedName = String(charName).trim();
-      if (formattedName === "Pyra and Mythra") formattedName = "Pyra & Mythra";
-      return `./fighters/${encodeURIComponent(formattedName)}.png`;
+      if (name === "Pyra and Mythra") name = "Pyra & Mythra";
+      return { name, color };
+    }
+
+    // Windowsでは末尾ドットのフォルダが作れないため R.O.B. / Bowser Jr. の末尾ドットを自動除去
+    function getFighterFolderName(charName) {
+      return String(charName || "").trim().replace(/\.+$/, "");
+    }
+
+    // 指定カラー ➔ 0.png（デフォルト）➔ 旧 キャラ名.png の順でフォールバック候補を生成
+    function getCharIconCandidates(raw) {
+      const parsed = parseFighterSpec(raw);
+      if (!parsed) return [];
+
+      const folderName = getFighterFolderName(parsed.name);
+      const encFolder = encodeURIComponent(folderName);
+      const encName = encodeURIComponent(parsed.name);
+
+      const list = [`./fighters/${encFolder}/${parsed.color}.png`];
+      if (parsed.color !== 0) {
+        list.push(`./fighters/${encFolder}/0.png`);
+      }
+      list.push(`./fighters/${encName}.png`);
+      if (encFolder !== encName) {
+        list.push(`./fighters/${encFolder}.png`);
+      }
+      return list;
+    }
+
+    // 画像読み込み失敗時に次のフォールバックURLへ順番に切り替え
+    function handleCharIconError(img) {
+      if (!img) return;
+      const idx = parseInt(img.dataset.fbIndex || "0", 10) + 1;
+      let list = [];
+      try {
+        list = JSON.parse(img.dataset.fallbacks || "[]");
+      } catch (e) {}
+
+      if (idx < list.length) {
+        img.dataset.fbIndex = String(idx);
+        img.src = list[idx];
+      } else {
+        img.onerror = null;
+        img.style.display = "none";
+      }
+    }
+
+    function buildCharIconHtml(raw) {
+      const parsed = parseFighterSpec(raw);
+      if (!parsed) return "";
+      const candidates = getCharIconCandidates(raw);
+      if (candidates.length === 0) return "";
+
+      const safeChar = escapeHtml(parsed.name);
+      const safeFallbacks = escapeHtml(JSON.stringify(candidates));
+      return `<img src="${candidates[0]}" class="char-icon" title="${safeChar}" alt="${safeChar}" loading="lazy" data-fb-index="0" data-fallbacks="${safeFallbacks}" onerror="handleCharIconError(this)">`;
     }
 
     function getDisplayScore(rawScore) {
@@ -2114,7 +2187,8 @@
         </a>`;
 
         let supermajorHtml = '';
-        if (player.playerId && player.mainChar !== "InvalidID") {
+        const mainCharBase = String(player.mainChar || "").replace(/★/g, "").split(":")[0].trim();
+        if (player.playerId && mainCharBase !== "InvalidID") {
           supermajorHtml = `<a href="https://www.supermajor.gg/ultimate/player/${encodeURIComponent(player.name)}?id=S${encodeURIComponent(player.playerId)}" target="_blank" rel="noopener" class="supermajor-link" title="Supermajor Profile">
             <img src="${SUPERMAJOR_ICON_URL}" alt="Supermajor" class="supermajor-icon" onerror="this.outerHTML='Supermajor'">
           </a>`;
@@ -2126,11 +2200,7 @@
 
         let charIconsHtml = '';
         [player.mainChar, player.subChar1, player.subChar2].forEach(cName => {
-          const url = getCharIconUrl(cName);
-          if (url) {
-            const safeChar = escapeHtml(cName);
-            charIconsHtml += `<img src="${url}" class="char-icon" title="${safeChar}" alt="${safeChar}" loading="lazy" onerror="this.style.display='none'">`;
-          }
+          charIconsHtml += buildCharIconHtml(cName);
         });
         const charGroupDiv = charIconsHtml ? `<div class="char-icon-group">${charIconsHtml}</div>` : '';
         const officialRankHtml = player.officialRank
