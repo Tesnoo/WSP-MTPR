@@ -1550,6 +1550,10 @@
     let stationPollTimer = null;
     let toastTimer = null;
 
+    // モード別シードキャッシュ＆先読みリクエスト管理（タブ切替の待ち時間ゼロ化）
+    const seedingCache = { mtpr: null, ctpr: null };
+    const seedingInFlight = { mtpr: null, ctpr: null };
+
     // 統合SSO認証（MTPR GAS を認証プロバイダとして使用）
     const SEED_SESSION_STORAGE_KEY = "mtpr_seed_session_token";
     const OAUTH_STATE_STORAGE_KEY  = "mtpr_oauth_state";
@@ -1868,36 +1872,42 @@
       const suggestList = document.getElementById('suggestList');
       if (suggestList) suggestList.classList.add('hidden');
 
-      // シーディング結果表示をリセット
+      // 切替前のStationポーリングを停止
       stopStationStatusPolling();
-      gId = null;
-      gList = [];
-      gEventName = "";
-      const resArea = document.getElementById('resultArea');
-      if (resArea) resArea.style.display = 'none';
 
       loadRankingForMode(currentMode);
+
+      // シーディング画面表示中なら、キャッシュから即復元（未取得なら自動生成）
+      const seedingView = document.getElementById('view-seeding');
+      if (seedingView && !seedingView.classList.contains('hidden')) {
+        restoreOrFetchSeedingForCurrentMode_();
+      }
     }
 
-    function loadRankingForMode(mode) {
+    function loadRankingForMode(mode, options) {
+      const silent = Boolean(options && options.silent);
       const loadingEl = document.getElementById('loading');
       const listEl = document.getElementById('ranking-list');
       const pagTop = document.getElementById('pagination-top');
       const pagBot = document.getElementById('pagination-bottom');
 
       if (rankingCache[mode]) {
-        loadingEl.style.display = 'none';
-        renderPage(pageByMode[mode] || 1);
-        return;
+        if (!silent && currentMode === mode) {
+          loadingEl.style.display = 'none';
+          renderPage(pageByMode[mode] || 1);
+        }
+        return Promise.resolve(rankingCache[mode]);
       }
 
-      listEl.innerHTML = '';
-      pagTop.innerHTML = '';
-      pagBot.innerHTML = '';
-      loadingEl.style.display = 'block';
-      loadingEl.innerHTML = `${MODE_CONFIG[mode].badge} ランキングデータを読み込み中...`;
+      if (!silent && currentMode === mode) {
+        listEl.innerHTML = '';
+        pagTop.innerHTML = '';
+        pagBot.innerHTML = '';
+        loadingEl.style.display = 'block';
+        loadingEl.innerHTML = `${MODE_CONFIG[mode].badge} ランキングデータを読み込み中...`;
+      }
 
-      fetch(MODE_CONFIG[mode].gasUrl + "?action=getRanking")
+      return fetch(MODE_CONFIG[mode].gasUrl + "?action=getRanking")
         .then(res => res.json())
         .then(data => {
           if (data.error) throw new Error(data.error);
@@ -1908,12 +1918,19 @@
           if (currentMode === mode) {
             loadingEl.style.display = 'none';
             renderPage(pageByMode[mode] || 1);
+            // シーディング画面表示中なら Result列・Score正規化を最新データで再描画
+            const seedingView = document.getElementById('view-seeding');
+            if (seedingView && !seedingView.classList.contains('hidden') && gList.length > 0) {
+              renderSeedTable();
+            }
           }
+          return arr;
         })
         .catch(err => {
-          if (currentMode === mode) {
+          if (!silent && currentMode === mode) {
             loadingEl.innerHTML = `<b style="color:#DC2626;">⚠️ ${MODE_CONFIG[mode].badge} データの取得に失敗しました</b><br><span style="font-size:0.86rem; color:var(--text-muted);">${escapeHtml(err.message)}</span>`;
           }
+          return null;
         });
     }
 
@@ -2179,6 +2196,10 @@
     function clearSeedSession() {
       seedSessionToken = "";
       seedAuthUser = null;
+      seedingCache.mtpr = null;
+      seedingCache.ctpr = null;
+      seedingInFlight.mtpr = null;
+      seedingInFlight.ctpr = null;
       try { localStorage.removeItem(SEED_SESSION_STORAGE_KEY); } catch (e) {}
       updateSeedingAuthHeader();
     }
@@ -2341,6 +2362,10 @@
       updateSeedingAuthHeader();
       document.getElementById('view-ranking').classList.add('hidden');
       document.getElementById('view-seeding').classList.remove('hidden');
+      // すでに現在モードのキャッシュがあれば即座に復元表示
+      if (seedingCache[currentMode]) {
+        applySeedingCacheToView_(seedingCache[currentMode]);
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -2450,6 +2475,9 @@
     function renderStationWatchStatus(st) {
       const toggle = document.getElementById('autoStationToggle');
       const bar = document.getElementById('stationStatusBar');
+      if (seedingCache.mtpr && gId && String(seedingCache.mtpr.eventId) === String(gId)) {
+        seedingCache.mtpr.stationWatch = st || { status: "off" };
+      }
       if (!bar) return;
 
       const status = (st && st.status) ? st.status : "off";
@@ -2564,151 +2592,171 @@
     // =================================================================
     // 🔢 シード生成・警告判定・ドラッグ＆ドロップ並び替え・start.gg反映
     // =================================================================
-    function genSeed() {
-      const slugInput = document.getElementById("tSlug").value.trim();
-      if (!slugInput) { showToast("大会番号またはURLを入力してください"); return; }
+    function normalizeSeedSlug_(rawInput) {
+      const trimmed = String(rawInput || "").trim();
+      if (!trimmed) return "";
+      return trimmed.toLowerCase() === "test" ? "weekly-smash-party-test" : trimmed;
+    }
 
-      const slug = slugInput.toLowerCase() === "test" ? "weekly-smash-party-test" : slugInput;
+    function applySeedingCacheToView_(cached) {
+      const loadingEl = document.getElementById("seed-loading");
+      const resArea = document.getElementById("resultArea");
+      if (!cached) {
+        gId = null;
+        gEventName = "";
+        gList = [];
+        if (loadingEl) loadingEl.style.display = "none";
+        if (resArea) resArea.style.display = "none";
+        return;
+      }
+
+      gId = cached.eventId;
+      gEventName = cached.eventName || "";
+      gList = cached.list || [];
+
+      const evNameEl = document.getElementById("eventName");
+      if (evNameEl) evNameEl.innerText = `${gEventName} (${cached.entrantsCount}人)`;
+      if (MODE_CONFIG[currentMode].hasStation) {
+        renderStationWatchStatus(cached.stationWatch || { status: "off" });
+      }
+      renderSeedTable();
+      if (loadingEl) loadingEl.style.display = "none";
+      if (resArea) resArea.style.display = "block";
+    }
+
+    // 指定モードのシードを取得してキャッシュに保存（進行中リクエストの重複防止付き）
+    function fetchSeedingForMode_(mode, rawInput, options) {
+      const slug = normalizeSeedSlug_(rawInput);
+      const force = Boolean(options && options.force);
+      const silent = Boolean(options && options.silent);
+      if (!slug) return Promise.resolve(null);
+
+      // すでに同じ大会番号で取得中なら、そのPromiseを共有する
+      const existingFlight = seedingInFlight[mode];
+      if (!force && existingFlight && existingFlight.slug === slug) {
+        return existingFlight.promise;
+      }
+
+      const promise = fetch(
+        MODE_CONFIG[mode].gasUrl
+        + "?action=generateSeed&slug=" + encodeURIComponent(slug)
+        + "&sessionToken=" + encodeURIComponent(getStoredSeedSessionToken())
+      )
+        .then(res => res.json())
+        .then(res => {
+          if (seedingInFlight[mode] && seedingInFlight[mode].promise === promise) {
+            seedingInFlight[mode] = null;
+          }
+          if (handleAuthExpired(res)) return null;
+          if (!res || res.error) {
+            if (!silent && currentMode === mode) {
+              showToast(res?.error || "シードの作成に失敗しました");
+            }
+            return { error: res?.error || "シードの作成に失敗しました" };
+          }
+
+          const cached = {
+            slug: slug,
+            rawInput: String(rawInput || "").trim(),
+            eventId: res.eventId,
+            eventName: res.eventName || "",
+            entrantsCount: res.entrantsCount || (res.list || []).length,
+            list: (res.list || []).map((p, idx) => ({ ...p, initialSeed: idx + 1 })),
+            stationWatch: res.stationWatch || { status: "off" }
+          };
+          seedingCache[mode] = cached;
+          return cached;
+        })
+        .catch(err => {
+          if (seedingInFlight[mode] && seedingInFlight[mode].promise === promise) {
+            seedingInFlight[mode] = null;
+          }
+          if (!silent && currentMode === mode) {
+            showToast("通信エラー: " + err.message);
+          }
+          return { error: err.message };
+        });
+
+      seedingInFlight[mode] = { slug, promise };
+      return promise;
+    }
+
+    // タブ切替時にキャッシュ即復元 / 先読み完了待ち / 自動取得を判定
+    function restoreOrFetchSeedingForCurrentMode_() {
+      const mode = currentMode;
+      const rawInput = (document.getElementById("tSlug")?.value || "").trim();
+      const targetSlug = normalizeSeedSlug_(rawInput);
+      const cached = seedingCache[mode];
+      const loadingEl = document.getElementById("seed-loading");
+      const resArea = document.getElementById("resultArea");
+
+      // 1. キャッシュが存在し、入力欄が空または同じ大会番号なら 0秒で即復元
+      if (cached && (!targetSlug || cached.slug === targetSlug)) {
+        if (!rawInput && cached.rawInput) {
+          const slugEl = document.getElementById("tSlug");
+          if (slugEl) slugEl.value = cached.rawInput;
+        }
+        applySeedingCacheToView_(cached);
+        return;
+      }
+
+      // 2. 入力欄に大会番号が入っていれば、先読み中を待機または自動で取得開始
+      if (targetSlug) {
+        gId = null;
+        gList = [];
+        gEventName = "";
+        if (resArea) resArea.style.display = "none";
+        if (loadingEl) loadingEl.style.display = "block";
+
+        const inFlight = seedingInFlight[mode];
+        const reqPromise = (inFlight && inFlight.slug === targetSlug)
+          ? inFlight.promise
+          : fetchSeedingForMode_(mode, rawInput, { force: false, silent: false });
+
+        reqPromise.then(result => {
+          if (currentMode !== mode) return;
+          if (loadingEl) loadingEl.style.display = "none";
+          if (result && !result.error && result.eventId) {
+            applySeedingCacheToView_(result);
+          } else if (result && result.error && inFlight) {
+            // 先読み(silent)がエラーだった場合は切替後に1回だけ通知
+            showToast(result.error);
+          }
+        });
+        return;
+      }
+
+      // 3. 入力もキャッシュも無ければ待機状態へ
+      applySeedingCacheToView_(null);
+    }
+
+    function genSeed() {
+      const rawInput = document.getElementById("tSlug").value.trim();
+      if (!rawInput) { showToast("大会番号またはURLを入力してください"); return; }
+
+      const mode = currentMode;
+      const otherMode = mode === 'mtpr' ? 'ctpr' : 'mtpr';
+      const targetSlug = normalizeSeedSlug_(rawInput);
+
       document.getElementById("seed-loading").style.display = "block";
       document.getElementById("resultArea").style.display = "none";
       stopStationStatusPolling();
 
-      fetch(getActiveGasUrl() + "?action=generateSeed&slug=" + encodeURIComponent(slug) + "&sessionToken=" + encodeURIComponent(getStoredSeedSessionToken()))
-        .then(res => res.json())
-        .then(res => {
-          document.getElementById("seed-loading").style.display = "none";
-          if (handleAuthExpired(res)) return;
-          if (res.error) { showToast(res.error); return; }
-
-          gId = res.eventId;
-          gEventName = res.eventName || "";
-          gList = (res.list || []).map((p, idx) => ({ ...p, initialSeed: idx + 1 }));
-
-          document.getElementById("eventName").innerText = `${gEventName} (${res.entrantsCount}人)`;
-          if (MODE_CONFIG[currentMode].hasStation) {
-            renderStationWatchStatus(res.stationWatch || { status: "off" });
-          }
-          renderSeedTable();
-          document.getElementById("resultArea").style.display = "block";
-        })
-        .catch(err => {
-          document.getElementById("seed-loading").style.display = "none";
-          showToast("通信エラー: " + err.message);
-        });
-    }
-
-    function getSeedWarningItems(p, totalCount, prPlayer) {
-      const initSeed = p.initialSeed || 0;
-      if (!totalCount || initSeed <= totalCount / 2) return [];
-      const warnings = [];
-
-      let hasTopHalf = false;
-      if (typeof p.hasTopHalfHistory === "boolean") {
-        hasTopHalf = p.hasTopHalfHistory;
-      } else if (prPlayer && Array.isArray(prPlayer.history)) {
-        hasTopHalf = prPlayer.history.some(h => {
-          const pl = (h.calcPlacement !== undefined && h.calcPlacement !== null) ? h.calcPlacement : h.placement;
-          return pl && h.entrants && (pl <= h.entrants / 2);
-        });
-      }
-      if (hasTopHalf) {
-        const note = p.bestTopHalfNote ? ` ${escapeHtml(p.bestTopHalfNote)}` : "";
-        warnings.push(`<span class="seed-warn-chip">⚠️ 過去上位実績あり${note}</span>`);
-      }
-      if (p.officialRank) {
-        warnings.push(`<span class="seed-warn-chip warn-rank">📊 ランキング保持者</span>`);
-      }
-      const isFirst = (typeof p.isFirstTime === "boolean") ? p.isFirstTime : !p.isPR;
-      if (isFirst) {
-        warnings.push(`<span class="seed-warn-chip warn-first">🆕 初出場</span>`);
-      }
-      return warnings;
-    }
-
-    function renderSeedTable() {
-      const tb = document.getElementById("seedListBody");
-      const summaryRow = document.getElementById("seedingSummaryRow");
-      if (!tb) return;
-      tb.innerHTML = "";
-
-      const allData = getAllData();
-      const totalCount = gList.length;
-      const halfLimit = Math.floor(totalCount / 2);
-      const maxScore = allData.length > 0 ? allData[0].score : 1;
-      let warningPlayerCount = 0;
-
-      gList.forEach((p, i) => {
-        if (i === halfLimit && halfLimit > 0 && halfLimit < totalCount) {
-          const divTr = document.createElement('tr');
-          divTr.className = 'seed-half-divider';
-          divTr.innerHTML = `<td colspan="5">▲ 上位半分（Seed 1〜${halfLimit}） / ▼ 下位半分（Seed ${halfLimit + 1}〜${totalCount}：以下が警告判定対象）</td>`;
-          tb.appendChild(divTr);
+      // 1. 現在タブのシードを取得（ボタン押下時は最新状態で再取得）
+      fetchSeedingForMode_(mode, rawInput, { force: true, silent: false }).then(result => {
+        if (currentMode !== mode) return;
+        document.getElementById("seed-loading").style.display = "none";
+        if (result && !result.error && result.eventId) {
+          applySeedingCacheToView_(result);
         }
-
-        const prPlayer = (p.disc && p.disc !== "なし")
-          ? allData.find(d => d.disc && d.disc.toLowerCase() === p.disc.toLowerCase())
-          : null;
-
-        const warnings = getSeedWarningItems(p, totalCount, prPlayer);
-        if (warnings.length > 0) warningPlayerCount++;
-
-        const warningHtml = warnings.length > 0
-          ? `<div class="seed-warning-list">${warnings.join("")}</div>`
-          : `<span class="seed-warn-empty">-</span>`;
-
-        const champBadge = p.lastPlacement === 1 ? `<span class="champ-badge">👑 #${escapeHtml(p.lastWspNum)}優勝</span>` : "";
-        const officialRankBadge = p.officialRank ? `<span class="seed-rank-badge">📊 ${escapeHtml(p.officialRank)}</span>` : "";
-
-        let playerNameHtml = escapeHtml(p.rawTag || p.name);
-        if (p.disc && p.disc !== "なし") {
-          const userSlug = encodeURIComponent(p.disc.split('-')[0]);
-          playerNameHtml = `<a href="https://start.gg/user/${userSlug}" target="_blank" rel="noopener" class="player-link">${escapeHtml(p.rawTag || p.name)}</a>`;
-        }
-
-        let historyText = "-";
-        if (prPlayer && Array.isArray(prPlayer.history) && prPlayer.history.length > 0) {
-          const results = prPlayer.history
-            .filter(h => h.wsp && h.placement)
-            .slice(0, 3)
-            .map(h => `#${h.wsp}(${getOrdinal(h.placement)}/${h.entrants})`)
-            .join(", ");
-          if (results) historyText = results;
-        }
-
-        let formattedScore = "-";
-        if (p.score !== -1 && p.score !== undefined) {
-          formattedScore = (p.score > 0 && maxScore > 0)
-            ? ((Math.log10(p.score + 1) / Math.log10(maxScore + 1)) * 100).toFixed(2)
-            : "0.00";
-        }
-
-        const tr = document.createElement('tr');
-        tr.className = 'seed-row' + (warnings.length > 0 ? ' has-warning' : '');
-        tr.draggable = true;
-        tr.dataset.index = String(i);
-
-        tr.addEventListener('dragstart', handleRowDragStart);
-        tr.addEventListener('dragover', handleRowDragOver);
-        tr.addEventListener('dragleave', handleRowDragLeave);
-        tr.addEventListener('drop', handleRowDrop);
-        tr.addEventListener('dragend', handleRowDragEnd);
-
-        tr.innerHTML = `
-          <td class="seed-num-cell"><span class="drag-handle">☰</span>${i + 1}</td>
-          <td><div class="seed-player-cell">${playerNameHtml} ${champBadge} ${officialRankBadge}</div></td>
-          <td>${warningHtml}</td>
-          <td style="font-size: 0.84rem; color: var(--text-muted);">${escapeHtml(historyText)}</td>
-          <td style="text-align: right; font-weight: 800;">${formattedScore}</td>
-        `;
-        tb.appendChild(tr);
       });
 
-      if (summaryRow) {
-        summaryRow.innerHTML = `
-          <span class="summary-pill">👥 参加者 ${totalCount}名</span>
-          <span class="summary-pill">✂️ 半数ライン Seed ${halfLimit}</span>
-          <span class="summary-pill ${warningPlayerCount > 0 ? 'warn' : ''}">⚠️ 警告対象 ${warningPlayerCount}名</span>
-        `;
+      // 2. もう片方のモードも裏で静かに先読み（同じ大会番号のキャッシュが無い場合）
+      if (!rankingCache[otherMode]) {
+        loadRankingForMode(otherMode, { silent: true });
+      }
+      if (!seedingCache[otherMode] || seedingCache[otherMode].slug !== targetSlug) {
+        fetchSeedingForMode_(otherMode, rawInput, { force: false, silent: true });
       }
     }
 
@@ -2765,6 +2813,9 @@
         return String(a.rawTag || "").localeCompare(String(b.rawTag || ""));
       });
       gList.forEach((p, idx) => { p.initialSeed = idx + 1; });
+      if (seedingCache[currentMode]) {
+        seedingCache[currentMode].list = gList;
+      }
       renderSeedTable();
 
       fetch(getActiveGasUrl(), {
