@@ -5,14 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WSP Power Ranking | MTPR &amp; CTPR</title>
 
-  <meta property="og:title" content="WSP Power Ranking (MTPR &amp; CTPR)">
-  <meta property="og:description" content="Weekly Smash Party（スマパ）の公式パワーランキング＆シード作成システム">
+  <!-- Discord / SNS 埋め込み（OGP）設定 -->
+  <meta property="og:site_name" content="Weekly Smash Party">
+  <meta property="og:title" content="WSP Power Ranking｜MTPR &amp; CTPR">
+  <meta property="og:description" content="Weekly Smash Party（スマパ）の公式パワーランキング。SPECIAL 1on1（MTPR）＆カジュアルトーナメント（CTPR）の戦績・順位変動・シード管理を統合表示。">
   <meta property="og:url" content="https://tesnoo.github.io/WSP-MTPR/">
   <meta property="og:image" content="https://tesnoo.github.io/WSP-MTPR/sumapa_newlogo.png">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="WSP Power Ranking">
-  <meta name="theme-color" content="#0B3D91">
+  <meta property="og:locale" content="ja_JP">
+  <!-- Discord 埋め込み左ライン色：赤(#CC0A38) × 青(#0A46C9) の中間色 -->
+  <meta name="theme-color" content="#6B2881">
   <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="WSP Power Ranking｜MTPR &amp; CTPR">
+  <meta name="twitter:description" content="Weekly Smash Party（スマパ）の公式パワーランキング（MTPR / CTPR 統合版）">
+  <meta name="twitter:image" content="https://tesnoo.github.io/WSP-MTPR/sumapa_newlogo.png">
   <link rel="icon" href="https://tesnoo.github.io/WSP-MTPR/sumapa_newlogo.png">
 
   <!-- フォント統一: Noto Sans CJK JP (Web版 Noto Sans JP) -->
@@ -2757,6 +2763,125 @@
       }
       if (!seedingCache[otherMode] || seedingCache[otherMode].slug !== targetSlug) {
         fetchSeedingForMode_(otherMode, rawInput, { force: false, silent: true });
+      }
+    }
+
+    function getSeedWarningItems(p, totalCount, prPlayer) {
+      const initSeed = p.initialSeed || 0;
+      if (!totalCount || initSeed <= totalCount / 2) return [];
+
+      const warnings = [];
+      let hasTopHalf = false;
+      if (typeof p.hasTopHalfHistory === "boolean") {
+        hasTopHalf = p.hasTopHalfHistory;
+      } else if (prPlayer && Array.isArray(prPlayer.history)) {
+        hasTopHalf = prPlayer.history.some(h => {
+          const pl = (h.calcPlacement !== undefined && h.calcPlacement !== null) ? h.calcPlacement : h.placement;
+          return pl && h.entrants && (pl <= h.entrants / 2);
+        });
+      }
+      if (hasTopHalf) {
+        const note = p.bestTopHalfNote ? ` ${escapeHtml(p.bestTopHalfNote)}` : "";
+        warnings.push(`<span class="seed-warn-chip" title="過去のスマパで半数以上の順位実績あり（DQ補正済）">⚠️ 過去上位実績あり${note}</span>`);
+      }
+      if (p.officialRank) {
+        warnings.push(`<span class="seed-warn-chip warn-rank" title="公式ランキング保持者">📊 ランキング保持者</span>`);
+      }
+      const isFirst = (typeof p.isFirstTime === "boolean") ? p.isFirstTime : !p.isPR;
+      if (isFirst) {
+        warnings.push(`<span class="seed-warn-chip warn-first" title="スマパ初出場">🆕 初出場</span>`);
+      }
+      return warnings;
+    }
+
+    function renderSeedTable() {
+      const tb = document.getElementById("seedListBody");
+      const summaryRow = document.getElementById("seedingSummaryRow");
+      if (!tb) return;
+      tb.innerHTML = "";
+
+      const allData = getAllData();
+      const totalCount = gList.length;
+      const halfLimit = Math.floor(totalCount / 2);
+      const maxScore = allData.length > 0 ? allData[0].score : 1;
+      let warningPlayerCount = 0;
+
+      gList.forEach((p, i) => {
+        if (i === halfLimit && halfLimit > 0 && halfLimit < totalCount) {
+          const divTr = document.createElement('tr');
+          divTr.className = 'seed-half-divider';
+          divTr.innerHTML = `<td colspan="5">▲ 上位半分（Seed 1〜${halfLimit}） / ▼ 下位半分（Seed ${halfLimit + 1}〜${totalCount}：以下が警告判定対象）</td>`;
+          tb.appendChild(divTr);
+        }
+
+        const prPlayer = (p.disc && p.disc !== "なし")
+          ? allData.find(d => d.disc && d.disc.toLowerCase() === p.disc.toLowerCase())
+          : null;
+
+        const warnings = getSeedWarningItems(p, totalCount, prPlayer);
+        if (warnings.length > 0) warningPlayerCount++;
+
+        const warningHtml = warnings.length > 0
+          ? `<div class="seed-warning-list">${warnings.join("")}</div>`
+          : `<span class="seed-warn-empty">-</span>`;
+
+        const champBadge = p.lastPlacement === 1
+          ? `<span class="champ-badge">👑 #${escapeHtml(p.lastWspNum)}優勝</span>`
+          : "";
+        const officialRankBadge = p.officialRank
+          ? `<span class="seed-rank-badge" title="公式ランキング">📊 ${escapeHtml(p.officialRank)}</span>`
+          : "";
+
+        let playerNameHtml = escapeHtml(p.rawTag || p.name);
+        if (p.disc && p.disc !== "なし") {
+          const userSlug = encodeURIComponent(p.disc.split('-')[0]);
+          playerNameHtml = `<a href="https://start.gg/user/${userSlug}" target="_blank" rel="noopener" class="player-link">${escapeHtml(p.rawTag || p.name)}</a>`;
+        }
+
+        let historyText = "-";
+        if (prPlayer && Array.isArray(prPlayer.history) && prPlayer.history.length > 0) {
+          const results = prPlayer.history
+            .filter(h => h.wsp && h.placement)
+            .slice(0, 3)
+            .map(h => `#${h.wsp}(${getOrdinal(h.placement)}/${h.entrants})`)
+            .join(", ");
+          if (results) historyText = results;
+        }
+
+        let formattedScore = "-";
+        if (p.score !== -1 && p.score !== undefined) {
+          formattedScore = (p.score > 0 && maxScore > 0)
+            ? ((Math.log10(p.score + 1) / Math.log10(maxScore + 1)) * 100).toFixed(2)
+            : "0.00";
+        }
+
+        const tr = document.createElement('tr');
+        tr.className = 'seed-row' + (warnings.length > 0 ? ' has-warning' : '');
+        tr.draggable = true;
+        tr.dataset.index = String(i);
+
+        tr.addEventListener('dragstart', handleRowDragStart);
+        tr.addEventListener('dragover', handleRowDragOver);
+        tr.addEventListener('dragleave', handleRowDragLeave);
+        tr.addEventListener('drop', handleRowDrop);
+        tr.addEventListener('dragend', handleRowDragEnd);
+
+        tr.innerHTML = `
+          <td class="seed-num-cell"><span class="drag-handle">☰</span>${i + 1}</td>
+          <td><div class="seed-player-cell">${playerNameHtml} ${champBadge} ${officialRankBadge}</div></td>
+          <td>${warningHtml}</td>
+          <td style="font-size: 0.84rem; color: var(--text-muted);">${escapeHtml(historyText)}</td>
+          <td style="text-align: right; font-weight: bold;">${formattedScore}</td>
+        `;
+        tb.appendChild(tr);
+      });
+
+      if (summaryRow) {
+        summaryRow.innerHTML = `
+          <span class="summary-pill">👥 参加者 ${totalCount}名</span>
+          <span class="summary-pill">✂️ 半数ライン Seed ${halfLimit}</span>
+          <span class="summary-pill ${warningPlayerCount > 0 ? 'warn' : ''}">⚠️ 警告対象 ${warningPlayerCount}名</span>
+        `;
       }
     }
 
